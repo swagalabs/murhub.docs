@@ -12,48 +12,8 @@
   };
 
   /* id, name, bg, card (subAlt), text, muted (sub), accent (main), caret, error */
-  var EXTRAS = [
-    ["8008", "8008", "#333a45", "#2e343d", "#e9ecf0", "#939eae", "#f44c7f", "#f44c7f", "#da3333"],
-    ["9009", "9009", "#eeebe2", "#d3cfc1", "#080909", "#99947f", "#080909", "#7fa480", "#c87e74"],
-    ["dracula", "Dracula", "#282a36", "#20222c", "#f8f8f2", "#6272a4", "#bd93f9", "#bd93f9", "#ff5555"],
-    ["rose-dawn", "Rose Dawn", "#fffaf3", "#f0e9df", "#286983", "#c4a7e7", "#56949f", "#ea9d34", "#b4637a"],
-    ["nord", "Nord", "#242933", "#2e3440", "#d8dee9", "#929aaa", "#88c0d0", "#eceff4", "#bf616a"],
-    ["camping", "Camping", "#faf1e4", "#e7dccb", "#3c403b", "#c2b8aa", "#618c56", "#618c56", "#ad4f4e"],
-    ["serika", "Serika", "#323437", "#2c2e31", "#d1d0c5", "#646669", "#e2b714", "#e2b714", "#ca4754"],
-    ["cheesecake", "Cheesecake", "#fdf0d5", "#f3e2bf", "#3a3335", "#d91c81", "#8e2949", "#892948", "#5cf074"],
-    ["catppuccin", "Catppuccin", "#1e1e2e", "#181825", "#cdd6f4", "#7f849c", "#cba6f7", "#f2cdcd", "#f38ba8"],
-    ["solarized", "Solarized", "#fdf6e3", "#e2d8be", "#181819", "#2aa198", "#859900", "#dc322f", "#d33682"],
-    ["matrix", "Matrix", "#000000", "#032000", "#d1ffcd", "#006500", "#15ff00", "#15ff00", "#da3333"],
-    ["lilac", "Lilac Mist", "#fffbfe", "#ecdcee", "#5c2954", "#e094c2", "#b94189", "#e099d6", "#ff6f69"],
-    ["bushido", "Bushido", "#242933", "#1c222d", "#f6f0e9", "#596172", "#ec4c56", "#ec4c56", "#ec4c56"],
-    ["taro", "Taro", "#b3baff", "#a3a7df", "#130f1a", "#6f6c91", "#130f1a", "#00e9e5", "#ffe23e"],
-    ["aurora", "Aurora", "#011926", "#000c13", "#ffffff", "#245c69", "#00e980", "#00e980", "#b94da1"],
-    ["terrazzo", "Terrazzo", "#f1e5da", "#e3d3c6", "#023e3b", "#688e8f", "#e0794e", "#e0794e", "#a01034"],
-    ["laser", "Laser", "#221b44", "#1e173b", "#dbe7e8", "#b82356", "#009eaf", "#009eaf", "#a8d400"],
-    ["milkshake", "Milkshake", "#ffffff", "#ddeff3", "#212b43", "#62cfe6", "#212b43", "#212b43", "#f19dac"],
-    ["joker", "Joker", "#1a0e25", "#14081f", "#e9e2f5", "#7554a3", "#99de1e", "#99de1e", "#e32b2b"],
-    ["gruvbox", "Gruvbox", "#fbf1c7", "#daceae", "#3c3836", "#a89984", "#689d6a", "#689d6a", "#cc241d"],
-    ["incognito", "Incognito", "#0e0e0e", "#151515", "#c6c6c6", "#555555", "#ff9900", "#ff9900", "#e44545"],
-    ["paper", "Paper", "#eeeeee", "#dddddd", "#444444", "#b2b2b2", "#444444", "#444444", "#d70000"],
-    ["sweden", "Sweden", "#0058a3", "#024f8e", "#ffffff", "#57abdb", "#ffcc02", "#b5b5b5", "#e74040"],
-    ["sewing", "Sewing Tin", "#ffffff", "#c8cedf", "#2d2076", "#385eca", "#2d2076", "#fbdb8c", "#f2ce83"],
-    ["monokai", "Monokai", "#272822", "#1f201b", "#e2e2dc", "#e6db74", "#a6e22e", "#66d9ef", "#f92672"],
-    ["oasis", "Oasis", "#fff2d5", "#eddebc", "#332800", "#0061fe", "#d19d01", "#3a87fe", "#76bb40"],
-    ["runner", "Night Runner", "#212121", "#1a1a1a", "#e8e8e8", "#5c4a9c", "#feff04", "#feff04", "#da3333"],
-    ["breeze", "Breeze", "#e8d5c4", "#f6e6da", "#1b4c5e", "#3a98b9", "#7d67a9", "#7d67a9", "#7d67a9"],
-    ["cyberspace", "Cyberspace", "#181c18", "#131613", "#c2fbe1", "#9578d3", "#00ce7c", "#00ce7c", "#ff5f5f"],
-    ["macroblank", "Macroblank", "#b2d2c8", "#c6ddd3", "#490909", "#717977", "#c13117", "#766f71", "#c13117"],
-    ["fire", "Fire", "#0f0000", "#200a0a", "#ffffff", "#683434", "#b31313", "#b31313", "#2f3cb6"],
-    ["peaches", "Peaches", "#e0d7c1", "#e2caaf", "#5f4c41", "#e7b28e", "#dd7a5f", "#dd7a5f", "#ff6961"],
-    ["husqy", "Husqy", "#000000", "#1e001e", "#ebd7ff", "#972fff", "#c58aff", "#c58aff", "#da3333"],
-    ["hanok", "Hanok", "#d8d2c3", "#cdc0af", "#393b3b", "#8b6f5c", "#513a2a", "#513a2a", "#ca4754"],
-    ["dolphin", "Blue Dolphin", "#003950", "#014961", "#82eaff", "#00e4ff", "#ffcefb", "#00bcd4", "#ffbde6"],
-    ["dmg", "DMG", "#dadbdc", "#bec1d2", "#414141", "#3846b1", "#ae185e", "#384693", "#ae185e"],
-    ["trance", "Trance", "#00021b", "#18214c", "#ffffff", "#3c4c79", "#e51376", "#e51376", "#02d3b0"],
-    ["slambook", "Slambook", "#fffdde", "#c6dce4", "#13005a", "#1c82ad", "#03001c", "#367e18", "#f900bf"],
-    ["matcha", "Matcha", "#523525", "#422b1e", "#ecddcc", "#9e6749", "#7ec160", "#7ec160", "#fb4934"],
-    ["after-dark", "After Dark", "#1b1d36", "#17182c", "#e1e7ec", "#99d6ea", "#fca6d1", "#99d6ea", "#fffb85"],
-  ];
+  /* Candidate palettes from js/palettes.js (10 palettes x light/dark). */
+  var EXTRAS = (window.MURR_PALETTE_ROWS || []).slice();
 
   var PROPS = [
     "--bg", "--bg-2", "--surface", "--ink", "--muted", "--faint", "--line",
@@ -394,8 +354,8 @@
     if (!isFinite(n)) n = 78;
     n = clamp(n);
     if (!preset) {
-      if (legacy === "light") preset = "sand";
-      else preset = "chocolate";
+      /* Beta default: Coral light (chosen 12 Dec 2026, alternative: Tomato). */
+      preset = byId("coral-light") ? "coral-light" : (legacy === "light" ? "sand" : "chocolate");
     }
     if (preset === "custom" && !custom) preset = "chocolate";
     if (preset !== "chocolate" && preset !== "sand" && preset !== "custom" && !byId(preset)) preset = "chocolate";

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Morfana — знак</title>
+  <meta name="claude:search" content="Logo mark options for Morfana, a beauty booking app: four mark ideas shown large, as an app icon, with the wordmark and at small sizes. Switch Coral or Tomato palette and light or dark.">
+  <style>
+    @font-face { font-family: "Nunito"; src: url("fonts/nunito-700.woff2") format("woff2"); font-weight: 700; }
+    @font-face { font-family: "Nunito"; src: url("fonts/nunito-800.woff2") format("woff2"); font-weight: 800; }
+    @font-face { font-family: "Nunito Sans"; src: url("fonts/nunito-sans-400.woff2") format("woff2"); font-weight: 400; }
+    @font-face { font-family: "Nunito Sans"; src: url("fonts/nunito-sans-600.woff2") format("woff2"); font-weight: 600; }
+    @font-face { font-family: "Nunito Sans"; src: url("fonts/nunito-sans-700.woff2") format("woff2"); font-weight: 700; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Nunito Sans", system-ui, sans-serif; background: var(--bg); color: var(--text); transition: background .3s, color .3s; }
+    header { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 24px; background: var(--bg); border-bottom: 1px solid var(--line); }
+    h1 { font-family: Nunito, system-ui, sans-serif; font-weight: 800; font-size: 20px; margin: 0 14px 0 0; }
+    .seg { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
+    .seg button { font: inherit; font-size: 13px; font-weight: 700; color: var(--muted); background: none; border: 0; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+    .seg button.on { background: var(--p); color: #fff; }
+    header a { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--text); }
+    .lede { max-width: 860px; margin: 18px 24px 0; font-size: 14px; color: var(--muted); }
+    main { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 20px; padding: 20px 24px 60px; }
+    .card { background: var(--card); border-radius: 28px; padding: 22px; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 18px; }
+    .card.picked { outline: 3px solid var(--p); }
+    .hero { display: grid; place-items: center; height: 150px; border-radius: 22px; background: var(--bg); }
+    .row { display: flex; align-items: center; gap: 18px; }
+    .lockup { display: flex; align-items: center; gap: 8px; font-family: Nunito, system-ui, sans-serif; font-weight: 800; font-size: 30px; letter-spacing: -.6px; }
+    .tiny { display: flex; gap: 10px; align-items: center; margin-left: auto; color: var(--muted); font-size: 11px; }
+    h2 { font-family: Nunito, system-ui, sans-serif; font-weight: 800; font-size: 19px; margin: 0; }
+    p { margin: 4px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+    .pick { align-self: flex-start; font: inherit; font-weight: 800; font-size: 14px; border: 0; border-radius: 16px; padding: 11px 18px; cursor: pointer; color: #fff; background: var(--p); box-shadow: 0 4px 0 var(--pd); transition: transform .1s, box-shadow .1s; }
+    .pick:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--pd); }
+    .card.picked .pick { background: var(--s); box-shadow: 0 4px 0 var(--sd); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Morfana — знак</h1>
+    <div class="seg" id="pal"><button data-v="coral">Коралл</button><button data-v="tomato">Томат</button></div>
+    <div class="seg" id="mode"><button data-v="light">Светлая</button><button data-v="dark">Тёмная</button></div>
+    <a href="beta.html">Открыть бету →</a>
+  </header>
+  <p class="lede">Варианты знака для Morfana. У каждого: большой знак, иконка приложения, знак с надписью и проверка в мелком размере (как в шапке и на вкладке браузера). Нажми «Выбрать» — бета подхватит этот знак.</p>
+  <main id="grid"></main>
+  <script src="js/palettes.js"></script>
+  <script src="js/marks.js"></script>
+  <script>
+    (function () {
+      var M = window.MORFANA_MARKS, mix = M.mix;
+      function get(k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }
+      function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+      var state = { pal: get("morfana-palette", "coral"), mode: get("morfana-mode", "light"), mark: get("morfana-mark", "lens") };
+      function pal() { return window.MURR_PALETTES.filter(function (p) { return p.key === state.pal; })[0]; }
+      function draw() {
+        var P = pal(), v = P[state.mode], r = document.documentElement.style;
+        r.setProperty("--bg", v.bg); r.setProperty("--card", v.card); r.setProperty("--text", v.text); r.setProperty("--muted", v.muted);
+        r.setProperty("--line", state.mode === "dark" ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.07)");
+        r.setProperty("--p", P.primary); r.setProperty("--pd", mix(P.primary, "#000000", .25));
+        r.setProperty("--s", P.secondary); r.setProperty("--sd", mix(P.secondary, "#000000", .3));
+        document.querySelectorAll(".seg button").forEach(function (b) {
+          b.classList.toggle("on", b.dataset.v === state[b.parentNode.id]);
+        });
+        document.getElementById("grid").innerHTML = M.list.map(function (m) {
+          return '<section class="card' + (m.key === state.mark ? " picked" : "") + '">' +
+            '<div class="hero">' + M.render(m.key, P, state.mode, { size: 110 }) + "</div>" +
+            '<div class="row">' + M.render(m.key, P, state.mode, { size: 60, tile: true }) +
+            '<div class="lockup">' + M.render(m.key, P, state.mode, { size: 34 }) + "morfana</div></div>" +
+            '<div class="row"><div><h2>' + m.name + "</h2><p>" + m.idea + "</p></div></div>" +
+            '<div class="row"><button class="pick" data-k="' + m.key + '">' + (m.key === state.mark ? "Выбран" : "Выбрать") + "</button>" +
+            '<div class="tiny">' + M.render(m.key, P, state.mode, { size: 16 }) + M.render(m.key, P, state.mode, { size: 24 }) +
+            M.render(m.key, P, state.mode, { size: 24, tile: true }) + "</div></div></section>";
+        }).join("");
+      }
+      document.addEventListener("click", function (e) {
+        var b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.k) { state.mark = b.dataset.k; set("morfana-mark", state.mark); }
+        else if (b.parentNode.id) { state[b.parentNode.id] = b.dataset.v; set("morfana-" + (b.parentNode.id === "pal" ? "palette" : "mode"), b.dataset.v); }
+        draw();
+      });
+      draw();
+    })();
+  </script>
+</body>
+</html>

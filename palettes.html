@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MurrHub — палитры</title>
+  <style>
+    @font-face { font-family: "Nunito Sans"; src: url("fonts/nunito-sans-400.woff2") format("woff2"); font-weight: 400; }
+    @font-face { font-family: "Nunito Sans"; src: url("fonts/nunito-sans-600.woff2") format("woff2"); font-weight: 600; }
+    @font-face { font-family: "Nunito Sans"; src: url("fonts/nunito-sans-700.woff2") format("woff2"); font-weight: 700; }
+    @font-face { font-family: Nunito, "Nunito Sans", system-ui, sans-serif; src: url("fonts/nunito-700.woff2") format("woff2"); font-weight: 700; }
+    @font-face { font-family: Nunito, "Nunito Sans", system-ui, sans-serif; src: url("fonts/nunito-800.woff2") format("woff2"); font-weight: 800; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Nunito Sans", system-ui, sans-serif; background: #eeece8; color: #1c1917; }
+    header.top { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 24px; background: rgba(238,236,232,.92); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(0,0,0,.08); }
+    header.top h1 { font-family: Nunito, "Nunito Sans", system-ui, sans-serif; font-weight: 800; font-size: 20px; margin: 0 12px 0 0; }
+    header.top label { font-size: 13px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+    header.top input { font: inherit; font-weight: 700; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(0,0,0,.15); width: 140px; }
+    header.top a, header.top button { font: inherit; font-size: 13px; font-weight: 700; color: inherit; text-decoration: none; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(0,0,0,.15); background: #fff; cursor: pointer; }
+    .lede { max-width: 900px; margin: 18px 24px 0; font-size: 14px; color: #57534e; }
+    main { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 22px; padding: 22px 24px 60px; }
+    .pal { background: #fff; border-radius: 26px; padding: 18px; box-shadow: 0 8px 26px rgba(0,0,0,.06); }
+    .pal.picked { outline: 3px solid #1c1917; }
+    .pal h2 { font-family: Nunito, "Nunito Sans", system-ui, sans-serif; font-weight: 800; font-size: 20px; margin: 0; display: flex; gap: 10px; align-items: baseline; }
+    .pal h2 small { font-family: "Nunito Sans"; font-size: 12px; color: #78716c; font-weight: 600; }
+    .pal p { margin: 6px 0 12px; font-size: 13px; color: #57534e; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .chip { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 700; padding: 5px 10px 5px 5px; border-radius: 999px; background: #f5f5f4; }
+    .chip i { width: 22px; height: 22px; border-radius: 50%; display: block; border: 1px solid rgba(0,0,0,.08); }
+    .phones { display: flex; gap: 14px; justify-content: center; }
+    .phone { width: 250px; height: 500px; border-radius: 34px; padding: 8px; background: #111; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+    .scr { position: relative; height: 100%; border-radius: 27px; overflow: hidden; background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
+    .sb { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; padding: 8px 18px 2px; }
+    .hd { display: flex; justify-content: space-between; align-items: center; padding: 6px 14px 4px; }
+    .brand { display: flex; gap: 6px; align-items: center; font-family: Nunito, "Nunito Sans", system-ui, sans-serif; font-weight: 800; font-size: 17px; letter-spacing: -.2px; }
+    .brand svg { width: 22px; height: 22px; }
+    .brand svg path { fill: var(--accent); }
+    .icon { width: 28px; height: 28px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 13px; }
+    .tabs { display: flex; gap: 14px; padding: 4px 14px 8px; font-size: 11px; font-weight: 700; color: var(--muted); }
+    .tabs b { color: var(--text); border-bottom: 2.5px solid var(--accent); padding-bottom: 3px; }
+    .grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 8px; overflow: hidden; align-content: start; }
+    .col { display: flex; flex-direction: column; gap: 6px; }
+    .post { border-radius: 14px; overflow: hidden; background: var(--card); }
+    .post img { display: block; width: 100%; object-fit: cover; }
+    .meta { display: flex; gap: 5px; align-items: center; padding: 5px 7px 6px; font-size: 9.5px; font-weight: 700; }
+    .meta img { width: 16px; height: 16px; border-radius: 50%; }
+    .text-post { padding: 10px; font-family: Nunito, "Nunito Sans", system-ui, sans-serif; font-weight: 700; font-size: 11px; line-height: 1.3; background: var(--soft); color: var(--text); border-radius: 14px; }
+    .want { display: inline-block; font-size: 9px; font-weight: 800; padding: 3px 7px; border-radius: 999px; background: var(--secondary); color: var(--secink); margin: 6px 7px 0; }
+    .arrow { position: absolute; right: 14px; bottom: 112px; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--ink); display: grid; place-items: center; font-size: 20px; font-weight: 800; box-shadow: 0 4px 0 var(--press), 0 8px 18px rgba(0,0,0,.22); }
+    .book { margin: 8px 10px 6px; border-radius: 16px; background: var(--card); padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; font-weight: 700; }
+    .book span { color: var(--muted); font-weight: 600; display: block; font-size: 9.5px; }
+    .btn { background: var(--accent); color: var(--ink); border-radius: 12px; padding: 7px 12px; font-weight: 800; font-size: 10.5px; box-shadow: 0 3px 0 var(--press); }
+    .tb { display: flex; justify-content: space-around; align-items: center; padding: 8px 8px 14px; background: var(--card); font-size: 8.5px; font-weight: 700; color: var(--muted); }
+    .tb div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .tb .on { color: var(--accent); }
+    .tb .plus { width: 34px; height: 34px; border-radius: 12px; background: var(--accent); color: var(--ink); font-size: 20px; display: grid; place-items: center; box-shadow: 0 3px 0 var(--press); }
+    .acts { display: flex; gap: 8px; margin-top: 14px; justify-content: center; flex-wrap: wrap; }
+    .acts button { font: inherit; font-size: 12.5px; font-weight: 700; padding: 8px 13px; border-radius: 999px; border: 1px solid rgba(0,0,0,.15); background: #fff; cursor: pointer; }
+    .acts button.pick { background: #1c1917; color: #fff; border-color: #1c1917; }
+    .note { font-size: 11.5px; color: #78716c; text-align: center; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <h1>Палитры для беты</h1>
+    <label>Название в макетах <input id="nm" maxlength="12" /></label>
+    <a href="name.html">Название и знак</a>
+    <a href="index.html">Прототип</a>
+    <button type="button" id="only">Показать только отмеченные</button>
+  </header>
+  <p class="lede">10 палитр. У каждой есть основной цвет (стрелка, «Записаться», «+», активная вкладка) и вспомогательный (метка «Want this», бейджи), и каждая показана в светлом и тёмном варианте. Розового и фиолетового нет. Отметь понравившиеся сердечком. Кнопка «Открыть в прототипе» включает эту палитру во всём прототипе, а в его панели тем она тоже есть в списке. Название и знак подставляются из окна «Название».</p>
+  <main id="list"></main>
+
+  <script src="js/mark-parts.js"></script>
+  <script src="js/palettes.js"></script>
+  <script>
+  (function () {
+    function rgb(h) { h = h.replace("#", ""); return [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
+    function hex(c) { return "#" + c.map(function (v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? "0" : "") + v.toString(16); }).join(""); }
+    function mix(a, b, t) { var A = rgb(a), B = rgb(b); return hex(A.map(function (v, i) { return v + (B[i] - v) * t; })); }
+    function lum(h) { return rgb(h).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce(function (s, v, i) { return s + v * [0.2126, 0.7152, 0.0722][i]; }, 0); }
+    function con(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+    function ink(f) { return con("#16130f", f) >= con("#ffffff", f) ? "#16130f" : "#ffffff"; }
+
+    var lock = {};
+    try { lock = JSON.parse(localStorage.getItem("murrhub-lockup") || "{}") || {}; } catch (e) {}
+    var nm = document.getElementById("nm");
+    nm.value = (lock.name || "Moob").slice(0, 12);
+    var picked = {};
+    try { picked = JSON.parse(localStorage.getItem("murrhub-palette-picks") || "{}") || {}; } catch (e) {}
+
+    function markSvg() {
+      var paths = (window.MurrMarks && MurrMarks[lock.logo || "flower"]) || [];
+      if (!paths.length) return "";
+      return '<svg viewBox="0 0 256 256" aria-hidden="true">' + paths.map(function (d) { return '<path fill-rule="evenodd" d="' + d + '"/>'; }).join("") + "</svg>";
+    }
+
+    var IMG = {
+      a: "media/nails-chrome.jpg", b: "media/hair-waves.jpg", c: "media/tattoo-flower.jpg",
+      d: "media/hair-color.jpg", e: "media/nails-french.jpg", av1: "media/face-6.jpg", av2: "media/face-4.jpg", av3: "media/face-7.jpg"
+    };
+
+    function phone(p, mode) {
+      var v = p[mode];
+      var light = mode === "light";
+      var accent = v.accent;
+      var press = mix(accent, ink(accent) === "#ffffff" ? "#000000" : "#000000", 0.28);
+      var soft = mix(v.card, accent, light ? 0.18 : 0.3);
+      var sec = p.secondary;
+      var vars = "--bg:" + v.bg + ";--card:" + (light ? v.card : v.card) + ";--text:" + v.text + ";--muted:" + v.muted +
+        ";--accent:" + accent + ";--ink:" + ink(accent) + ";--press:" + press + ";--soft:" + soft +
+        ";--secondary:" + sec + ";--secink:" + ink(sec);
+      var name = nm.value || "Moob";
+      return '<div class="phone"><div class="scr" style="' + vars + '">' +
+        '<div class="sb"><span>9:41</span><span>●●●</span></div>' +
+        '<div class="hd"><div class="brand">' + markSvg() + '<span class="nm">' + name.replace(/</g, "") + '</span></div><div class="icon">💬</div></div>' +
+        '<div class="tabs"><b>For you</b><span>Nearby</span><span>Following</span></div>' +
+        '<div class="grid"><div class="col">' +
+          '<div class="post"><img src="' + IMG.a + '" style="height:120px" alt=""><div class="meta"><img src="' + IMG.av1 + '" alt="">Alina M.</div></div>' +
+          '<div class="text-post">“Soft brown balayage that grows out nicely?”<br><span class="want" style="margin:6px 0 0">Want this</span></div>' +
+          '<div class="post"><img src="' + IMG.e + '" style="height:80px" alt=""></div>' +
+        '</div><div class="col">' +
+          '<div class="post"><img src="' + IMG.c + '" style="height:90px" alt=""><span class="want">Want this</span><div class="meta"><img src="' + IMG.av3 + '" alt="">Kasparas</div></div>' +
+          '<div class="post"><img src="' + IMG.b + '" style="height:130px" alt=""><div class="meta"><img src="' + IMG.av2 + '" alt="">Eva K.</div></div>' +
+        '</div></div>' +
+        '<div class="arrow">→</div>' +
+        '<div class="book"><div>Gel manicure<span>Today 16:30 · Old Town</span></div><div class="btn">Book</div></div>' +
+        '<div class="tb"><div class="on">●<span>Feed</span></div><div>○<span>Search</span></div><div class="plus">+</div><div>○<span>Bookings</span></div><div>○<span>Profile</span></div></div>' +
+        '</div></div>';
+    }
+
+    function render() {
+      var only = document.body.dataset.only === "1";
+      var html = "";
+      MURR_PALETTES.forEach(function (p) {
+        if (only && !picked[p.key]) return;
+        html += '<section class="pal' + (picked[p.key] ? " picked" : "") + '" data-key="' + p.key + '">' +
+          '<h2>' + p.n + " " + p.name + ' <small>тёмная: ' + p.darkKind + '</small></h2>' +
+          '<p>' + p.idea + '</p>' +
+          '<div class="chips"><span class="chip"><i style="background:' + p.primary + '"></i>Основной ' + p.primary + '</span>' +
+          '<span class="chip"><i style="background:' + p.secondary + '"></i>Вспомогательный ' + p.secondary + '</span>' +
+          '<span class="chip"><i style="background:' + p.light.bg + '"></i>Фон светлый</span>' +
+          '<span class="chip"><i style="background:' + p.dark.bg + '"></i>Фон тёмный</span></div>' +
+          '<div class="phones">' + phone(p, "light") + phone(p, "dark") + '</div>' +
+          '<div class="acts"><button type="button" class="' + (picked[p.key] ? "pick" : "") + '" data-pick="' + p.key + '">' + (picked[p.key] ? "♥ Отмечено" : "♡ Нравится") + '</button>' +
+          '<button type="button" data-open="' + p.key + '-light">Открыть в прототипе · светлая</button>' +
+          '<button type="button" data-open="' + p.key + '-dark">· тёмная</button></div>' +
+          '</section>';
+      });
+      document.getElementById("list").innerHTML = html || '<p class="lede">Пока ничего не отмечено.</p>';
+    }
+
+    document.addEventListener("click", function (e) {
+      var t = e.target.closest("button");
+      if (!t) return;
+      if (t.dataset.pick) {
+        picked[t.dataset.pick] = !picked[t.dataset.pick];
+        try { localStorage.setItem("murrhub-palette-picks", JSON.stringify(picked)); } catch (err) {}
+        render();
+      } else if (t.dataset.open) {
+        try {
+          localStorage.setItem("murrhub-preset", t.dataset.open);
+          localStorage.setItem("murrhub-theme", "preset");
+        } catch (err) {}
+        location.href = "index.html";
+      } else if (t.id === "only") {
+        document.body.dataset.only = document.body.dataset.only === "1" ? "0" : "1";
+        t.textContent = document.body.dataset.only === "1" ? "Показать все" : "Показать только отмеченные";
+        render();
+      }
+    });
+    nm.addEventListener("input", function () {
+      var els = document.querySelectorAll(".brand .nm");
+      for (var i = 0; i < els.length; i++) els[i].textContent = nm.value || "Moob";
+    });
+    render();
+  })();
+  </script>
+</body>
+</html>

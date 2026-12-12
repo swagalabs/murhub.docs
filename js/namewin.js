@@ -1,10 +1,23 @@
 (function () {
+  /* Candidates, December 2026. First 12 are Claude's top picks. */
   var NAMES = [
-    "Moob", "Bobino", "Boon", "Murr", "Bubba", "Booba", "Nono", "Lulu", "Pip", "Zozo",
-    "Bibi", "Momo", "Dodo", "Kiki", "Fifi", "Toto", "Lolo", "Popo", "Gigi", "Yoyo",
-    "Boo", "Moo", "Noo", "Zoo", "Bee", "Bobo", "Buba", "Nib", "Pim", "Mim",
-    "Zim", "Boop", "Moop", "Loop", "Noop", "Zoop", "Beep", "Bop", "Mop", "Nibby",
-    "Boony", "Moony", "Bubsy", "Pook", "Zook", "Nook", "Booka", "Mooka", "Doon", "Peb"
+    "Morfana", "Mano", "Siela", "Daila", "Lumo", "Novi", "Lumea", "Savi", "Tavo", "Glowa", "Seeno",
+    "Wanty", "Velia", "Luvia", "Velo", "Elio", "Liora", "Nuvo", "Amio", "Lunea", "Mirelo",
+    "Nalu", "Solea", "Linu", "Eloa", "Viora", "Ovelia", "Aveli", "Meya", "Ivoa", "Selu",
+    "Moa", "Lovi", "Leva", "Ilio", "Onea", "Nevi", "Lisea", "Oveo", "Ninu", "Saya",
+    "Ellu", "Mavi", "Teyo", "Lua", "Alvi", "Nila", "Vela", "Avia", "Melo", "Sava",
+    "Ameo", "Lio", "Glowly", "Glowe", "Becomo", "Novae", "Renua", "Reva", "Revia", "Nuvia",
+    "Morfa", "Shifta", "Blomo", "Bloomy", "Blossa", "Sheeno", "Glimo", "Shimmo", "Radia", "Halia",
+    "Lumen", "Nuance", "Inspo", "Musea", "Musely", "Ideo", "Sparka", "Moodi", "Moodly", "Vibea",
+    "Aurea", "Aurly", "Glimpsy", "Vizi", "Wantly", "Likea", "Pinly", "Seemi", "Lookly", "Lookla",
+    "Maneo", "Atelio", "Ateli", "Artly", "Artea", "Fino", "Finesa", "Detali", "Craftly", "Crafto",
+    "Handa", "Tacto", "Mastra", "Stilu", "Stilo", "Rasa", "Gija", "Viltis", "Saule", "Spalva",
+    "Ruta", "Ginta", "Ausra", "Vija", "Grazu", "Kiko", "Zuzu", "Kapi", "Tilo", "Zeni",
+    "Dazi", "Bixi", "Zippa", "Bobi", "Tiki", "Zola", "Pixa", "Kuki", "Lulo", "Popi",
+    "Glambo", "Glamy", "Zappa", "Muse", "Glint", "Gleam", "Sheen", "Lustre", "Hue", "Tint",
+    "Gloss", "Charm", "Flair", "Mood", "Pose", "Halo", "Aura", "Petal", "Shade", "Mirror",
+    "Canvas", "Polish", "Frame", "Grace", "Lume", "Luce", "Viso", "Forma", "Arte", "Bello",
+    "Nuova", "Gioia", "Mira", "Vista", "Belo", "Linda", "Joya", "Brillo", "Guapa", "Bellia"
   ];
   var LAYOUTS = ["left", "above", "right", "stack", "compact", "wide"];
   var LOGOS = [
@@ -155,7 +168,7 @@
     var saved = read();
     var layout = saved && LAYOUTS.indexOf(saved.layout) !== -1 ? saved.layout : "left";
     var logo = saved && LOGOS.indexOf(saved.logo) !== -1 ? saved.logo : "flower";
-    var name = saved && typeof saved.name === "string" ? saved.name.slice(0, 24) : "Moob";
+    var name = saved && typeof saved.name === "string" ? saved.name.slice(0, 24) : "Morfana";
     accentColor = hexColor(saved && saved.accent);
     if (saved && Array.isArray(saved.parts)) {
       partRoles = saved.parts.map(function (tone) { return tone === "accent" ? "accent" : "ink"; });

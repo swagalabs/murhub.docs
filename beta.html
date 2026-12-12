@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#fff9f6" />
+  <title>Morfana — beta</title>
+  <meta name="claude:search" content="Clickable phone prototype of Morfana, a beauty inspiration and booking app for Vilnius. Walk through onboarding (role, birthday, categories) into a Pinterest-style two-column feed of hair, nails and tattoo work with booking arrows. Switch between Coral and Tomato palettes and light or dark mode.">
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Morfana" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="stylesheet" href="css/beta.css" />
+</head>
+<body>
+  <div class="deck">
+    <span class="brand"><span id="deck-mark"></span>morfana <span style="font-weight:600;font-size:12px;opacity:.6">beta · build 4</span></span>
+    <span class="seg"><button data-set="palette" data-v="coral">Coral</button><button data-set="palette" data-v="tomato">Tomato</button></span>
+    <span class="seg"><button data-set="as" data-v="client">Client</button><button data-set="as" data-v="master">Master</button><button data-set="as" data-v="salon">Salon</button></span>
+    <span class="seg"><button data-set="mode" data-v="light">Light</button><button data-set="mode" data-v="dark">Dark</button></span>
+    <select id="jump" aria-label="Jump to screen">
+      <option value="splash">Splash</option>
+      <option value="welcome">Welcome</option>
+      <option value="role">Onboarding · role</option>
+      <option value="birthday">Onboarding · birthday</option>
+      <option value="gender">Onboarding · gender</option>
+      <option value="categories">Onboarding · categories</option>
+      <option value="styles">Onboarding · styles</option>
+      <option value="blocked">Under 14</option>
+      <option value="feed">Feed</option>
+      <option value="post">Post · before/after</option>
+      <option value="master">Master profile</option>
+      <option value="search">Search &amp; map</option>
+      <option value="bookings">Bookings</option>
+      <option value="chats">Messages</option>
+      <option value="notifs">Notifications</option>
+      <option value="profile">Profile</option>
+      <option value="tryon">Tattoo try-on</option>
+      <option value="settings">Settings</option>
+    </select>
+    <button class="lnk" data-deck="restart">Restart</button>
+    <a class="lnk" href="marks.html">Logo marks</a>
+  </div>
+  <div class="phone">
+    <div class="island"></div>
+    <div class="screen-wrap">
+      <div class="status"><span>9:41</span><i>
+        <svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="15" width="3.5" height="6" rx="1"/><rect x="7.5" y="11.5" width="3.5" height="9.5" rx="1"/><rect x="13" y="8" width="3.5" height="13" rx="1"/><rect x="18.5" y="4" width="3.5" height="17" rx="1"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 9a14 14 0 0 1 19 0M6 12.6a9 9 0 0 1 12 0M9.4 16.2a4 4 0 0 1 5.2 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/></svg>
+        <svg viewBox="0 0 30 24" width="26"><rect x="1" y="6" width="24" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".5"/><rect x="3" y="8" width="18" height="8" rx="2" fill="currentColor"/><rect x="26.5" y="10" width="2" height="4" rx="1" fill="currentColor" opacity=".5"/></svg>
+      </i></div>
+    </div>
+  </div>
+  <script src="js/palettes.js"></script>
+  <script src="js/marks.js"></script>
+  <script src="js/beta-data.js"></script>
+  <script src="js/beta.js"></script>
+  <script src="js/beta-client.js"></script>
+  <script src="js/beta-master.js"></script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol === "https:" && !/claude\.ai|claudeusercontent/.test(location.hostname)) {
+      window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+    }
+  </script>
+</body>
+</html>
