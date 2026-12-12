@@ -35,6 +35,7 @@
     me: [236, 372]
   };
   if (!S.boards) S.boards = [
+    { name: "Saved", saved: true, posts: ["p4", "p2", "p9", "p1", "p13", "p7", "p16", "p15", "p11", "p14"] },
     { name: "Nails ideas", posts: ["p1", "p7", "p15", "p11"] },
     { name: "Summer hair", posts: ["p4", "p13", "p9"] },
     { name: "Tattoo someday", posts: ["p2", "p16", "p14"] }
@@ -44,6 +45,7 @@
   S.following = S.following || {};
 
   var MASTERS = ["ieva", "mei", "lukas", "gabija", "amara", "gija"];
+  window.MFC = { INFO: INFO, MAP: MAP, MASTERS: MASTERS, REVIEWS: REVIEWS };
   function avHtml(k, size) {
     var m = P[k];
     return '<img class="av' + (m.kind === "salon" ? " salon" : "") + '" src="' + m.av + '" alt="" style="width:' + size + "px;height:" + size + 'px">';
@@ -71,7 +73,7 @@
       if (r.who === "Salons" && by.kind !== "salon") return false;
       if ((r.near || r.today || r.who !== "All" || r.price !== "Any") && by.kind === "client") return false;
       if (r.today && !A.slots(p.by, 0).length) return false;
-      if (r.near && ["ieva", "gabija", "amara", "mei"].indexOf(p.by) < 0) return false;
+      if (r.near && ["Old Town", "Užupis", "Naujamiestis", "Žvėrynas"].indexOf(by.area) < 0) return false;
       if (r.price !== "Any") { var n = parseInt(String(p.price || "").replace(/\D/g, ""), 10); if (!n || n > cap) return false; }
       if (q && (p.title + " " + p.cat + " " + (p.style || "") + " " + by.name + " " + (p.text || "")).toLowerCase().indexOf(q) < 0) return false;
       return true;
@@ -123,6 +125,8 @@
             '<div class="empty" style="padding-bottom:140px"><div class="blob">' + icon("search") + "</div><h2>Nothing here yet</h2><p>Try fewer filters or another style.</p></div>");
       }
       el.addEventListener("click", function (e) {
+        var mc = e.target.closest("[data-mapcat]");
+        if (mc) { S.sr.cat = mc.dataset.mapcat === "All" ? null : mc.dataset.mapcat; S.sr.style = null; return render(); }
         var b = e.target.closest("[data-view],[data-scat],[data-sstyle],[data-sf]"); if (!b) return;
         var r = S.sr;
         if (b.dataset.view) { r.view = b.dataset.view; $$("[data-view]", el).forEach(function (x) { x.classList.toggle("on", x === b); }); }
@@ -152,14 +156,16 @@
   }
 
   /* ---------- map of Vilnius (schematic) ---------- */
+  function mapList() { var c = S.sr.cat; return MASTERS.filter(function (k) { return !c || P[k].cat.indexOf(c) >= 0; }); }
   function mapHtml() {
+    var LIST = mapList();
     var d = MAP.districts.map(function (x) {
       return '<g class="dist"><circle cx="' + x[1] + '" cy="' + x[2] + '" r="' + x[3] + '"/><text x="' + x[1] + '" y="' + (x[2] - x[3] + 22) + '">' + x[0] + "</text></g>";
     }).join("");
-    var areaOnly = MASTERS.filter(function (k) { return INFO[k].areaOnly; }).map(function (k) {
+    var areaOnly = LIST.filter(function (k) { return INFO[k].areaOnly; }).map(function (k) {
       var p = MAP.pins[k]; return '<circle class="zone" cx="' + p[0] + '" cy="' + p[1] + '" r="40"/>';
     }).join("");
-    var pins = MASTERS.map(function (k, i) {
+    var pins = LIST.map(function (k, i) {
       var p = MAP.pins[k], m = P[k], zone = INFO[k].areaOnly;
       return '<button class="pin' + (m.kind === "salon" ? " salon" : "") + (zone ? " zone-pin" : "") + '" data-pin="' + k + '" style="left:' + (p[0] / 4) + "%;top:" + (p[1] / 6.4) + "%;animation-delay:" + i * 70 + 'ms"><img src="' + m.av + '" alt=""><i></i></button>';
     }).join("");
@@ -173,7 +179,10 @@
       '<text class="rv" x="40" y="186">Neris</text></svg>' +
       '<span class="medot" style="left:' + MAP.me[0] / 4 + "%;top:" + MAP.me[1] / 6.4 + '%"></span>' + pins + "</div>" +
       '<div class="map-tools"><button class="iconbtn" data-act="map-me" aria-label="My location">' + icon("pin") + "</button></div>" +
-      '<div class="map-cards hscroll">' + MASTERS.map(function (k) {
+      '<div class="map-cats">' + ["All", "Hair", "Nails", "Tattoo", "Piercing"].map(function (c) {
+        return '<button class="fchip' + ((S.sr.cat || "All") === c ? " on" : "") + '" data-mapcat="' + c + '">' + c + "</button>";
+      }).join("") + "</div>" +
+      '<div class="map-cards hscroll">' + LIST.map(function (k) {
         var m = P[k], sv = MF.SERVICES[k][0];
         return '<button class="mapcard" data-profile="' + k + '" data-mc="' + k + '">' + avHtml(k, 46) + '<span class="grow"><b>' + esc(m.name) + "</b><small>" + esc(m.cat) + " · " + esc(m.area) +
           (INFO[k].areaOnly ? " (area)" : "") + "</small><em>" + icon("clock") + nextFree(k) + "</em></span></button>";
@@ -351,14 +360,13 @@
 
   /* ======================= MASTER / SALON PROFILE ======================= */
   SC.master = {
-    darkStatus: true,
     html: function (q) {
       var k = q.id, m = P[k], inf = INFO[k], works = MF.POSTS.filter(function (p) { return (p.by === k || (inf.team && inf.team.indexOf(p.by) >= 0)) && (p.img || p.after); });
       var tab = q.tab || "Works", tabs = ["Works", "Services", "Reviews", "About"];
       if (inf.team) tabs.splice(1, 0, "Team");
       var cover = works[0] ? works[0].img || works[0].after : m.av;
       var content = "";
-      if (tab === "Works") content = '<div class="grid3">' + works.map(function (p) { return '<button data-open="' + p.id + '"><img src="' + (p.img || p.after) + '" alt=""></button>'; }).join("") + "</div>";
+      if (tab === "Works") content = '<div class="grid3">' + works.map(function (p, i) { return '<button data-open="' + p.id + '" style="animation-delay:' + Math.min(i * 30, 400) + 'ms"><img src="' + (p.img || p.after) + '" alt="" loading="lazy">' + (p.type === "ba" ? '<i class="gtag">Before / after</i>' : "") + "</button>"; }).join("") + "</div>";
       if (tab === "Team") content = inf.team.map(function (t) {
         return '<button class="mcard" data-profile="' + t + '">' + avHtml(t, 48) + '<span class="grow"><b>' + esc(P[t].name) + "</b><small>" + esc(P[t].cat) + "</small><em>" + icon("clock") + nextFree(t) + "</em></span>" + icon("next") + "</button>";
       }).join("");
@@ -378,24 +386,40 @@
         '<h3 class="lbl">Details</h3><div class="sumcard"><div><span class="small">Where</span><b>' + esc(inf.addr) + "</b></div><div><span class=\"small\">Hours</span><b>" + inf.hours + "</b></div>" +
         '<div><span class="small">Instagram</span><b class="iglink">@' + inf.ig + "</b></div></div>";
       var salonOf = inf.salon ? '<button class="worksat" data-profile="' + inf.salon + '">' + avHtml(inf.salon, 20) + "Works at " + esc(P[inf.salon].name) + "</button>" : "";
-      return '<div class="cover"><img src="' + cover + '" alt=""></div>' +
-        '<div class="hero-top"><button class="iconbtn glass" data-act="back" aria-label="Back">' + icon("back") + '</button><span class="grow"></span><button class="iconbtn glass" data-act="share" aria-label="Share">' + icon("share") + "</button></div>" +
-        '<div class="scroll prof-scroll"><div class="prof">' +
-        '<div class="pav">' + avHtml(k, 96) + (m.online ? '<i class="onl"></i>' : "") + "</div>" +
-        "<h1>" + esc(m.name) + (m.kind === "salon" ? ' <span class="kind">Salon</span>' : "") + '</h1><p class="small">' + esc(m.cat) + " · " + esc(m.area) + (m.online ? ' · <em class="on">online</em>' : "") + "</p>" + salonOf +
-        '<div class="pstats"><span><b>' + works.length + "</b>works</span><span><b>" + inf.followers + "</b>followers</span><span><b>" + inf.rating.toFixed(1) + "★</b>" + inf.reviews + " reviews</span></div>" +
+      return '<div class="topbar slim"><button class="iconbtn" data-act="back" aria-label="Back">' + icon("back") + '</button><b class="grow tb-title' + (m.anon ? " handle" : "") + '">' + esc(m.name) + "</b>" +
+        '<button class="iconbtn" data-act="share" aria-label="Share">' + icon("share") + "</button></div>" +
+        '<div class="scroll prof-scroll"><div class="prof2">' +
+        '<div class="ph"><span class="pav2">' + avHtml(k, 74) + (m.online ? '<i class="onl"></i>' : "") + '</span><span class="grow"><b' + (m.anon ? ' class="handle"' : "") + ">" + esc(m.name) + "</b>" +
+        (m.kind === "salon" ? '<span class="kind">Studio</span>' : "") + "<small>" + esc(m.cat) + " · " + esc(m.area) + (m.online ? ' · <em class="on">online</em>' : "") + "</small>" +
+        '<small class="pst2"><b>' + works.length + "</b> works · <b>" + inf.followers + "</b> followers · <b>" + inf.rating.toFixed(1) + "★</b> " + inf.reviews + "</small></span></div>" +
+        (m.anon ? '<p class="anonnote">' + icon("lock") + "Name hidden by the master — bookings and payments are still verified by " + A.NAME + ".</p>" : "") + salonOf +
         '<div class="pbtns"><button class="btn ghost' + (S.following[k] ? " on" : "") + '" data-act="follow-p" data-k="' + k + '">' + (S.following[k] ? "Following" : "Follow") + '</button>' +
-        '<button class="btn ghost" data-chat="' + k + '">' + icon("chat") + '</button><button class="btn" data-startbook="' + k + '">Book</button></div>' +
-        '<div class="ptabs">' + tabs.map(function (t) { return '<button data-ptab="' + t + '" class="' + (t === tab ? "on" : "") + '">' + t + "</button>"; }).join("") + "</div>" +
-        '<div class="pcontent">' + content + '</div><div style="height:60px"></div></div></div>';
+        '<button class="btn ghost" data-chat="' + k + '" aria-label="Message">' + icon("chat") + '</button><button class="btn" data-startbook="' + k + '">Book</button></div></div>' +
+        '<div class="ptabs sticky">' + tabs.map(function (t) { return '<button data-ptab="' + t + '" class="' + (t === tab ? "on" : "") + '">' + t + "</button>"; }).join("") + "</div>" +
+        '<div class="pcontent pad2">' + content + '</div><div style="height:60px"></div></div>';
     },
     mount: function (el, q) {
       el.addEventListener("click", function (e) {
-        var t = e.target.closest("[data-ptab]"); if (t) { var nq = { id: q.id, tab: t.dataset.ptab }, y = $(".prof-scroll", el).scrollTop; go("master", nq, "fade"); var n = $(".prof-scroll", A.current()); if (n) n.scrollTop = Math.min(y, 330); }
+        var t = e.target.closest("[data-ptab]"); if (t) { var nq = { id: q.id, tab: t.dataset.ptab }, y = $(".prof-scroll", el).scrollTop; go("master", nq, "fade"); var n = $(".prof-scroll", A.current()); if (n) n.scrollTop = Math.min(y, 190); }
         var sb = e.target.closest("[data-svcbook]"); if (sb) { var x = sb.dataset.svcbook.split("|"); A.startBooking(x[0], null, x[1]); }
       });
-      var sc = $(".prof-scroll", el), cov = $(".cover", el), top = $(".hero-top", el);
-      sc.addEventListener("scroll", function () { cov.style.transform = "translateY(" + (-sc.scrollTop * .4) + "px)"; top.classList.toggle("solid", sc.scrollTop > 170); });
+
+    }
+  };
+
+  /* ---------- a client's public profile ---------- */
+  SC.person = {
+    html: function (q) {
+      var k = q.id, m = P[k], posts = MF.POSTS.filter(function (p) { return p.by === k; });
+      return '<div class="topbar slim"><button class="iconbtn" data-act="back" aria-label="Back">' + icon("back") + '</button><b class="grow tb-title">' + esc(m.name) + '</b><span style="width:42px"></span></div>' +
+        '<div class="scroll"><div class="prof2"><div class="ph"><span class="pav2">' + avHtml(k, 74) + '</span><span class="grow"><b>' + esc(m.name) + "</b><small>Client · Vilnius</small>" +
+        '<small class="pst2"><b>' + posts.length + "</b> posts</small></span></div>" +
+        (m.minor ? '<p class="anonnote">' + icon("shield") + "Under 18 — masters can reply only after they write first.</p>" : "") +
+        '<div class="pbtns two"><button class="btn ghost" data-act="follow-p" data-k="' + k + '">' + (S.following[k] ? "Following" : "Follow") + "</button>" +
+        (m.minor ? "" : '<button class="btn ghost" data-chat="' + k + '">' + icon("chat") + "Message</button>") + "</div></div>" +
+        '<div class="ptabs"><button class="on">Posts</button></div>' +
+        (posts.length ? '<div class="masonry" style="padding-top:10px">' + posts.map(A.postCard).join("") + "</div>" :
+          '<div class="empty"><div class="blob">' + icon("image") + "</div><h2>No posts yet</h2></div>") + "</div>";
     }
   };
 
@@ -412,8 +436,8 @@
       var tab = S.profTab, content;
       if (tab === "Boards") content = '<div class="boardgrid">' + S.boards.map(function (b, i) {
         var imgs = b.posts.slice(0, 3).map(function (id) { var p = A.postById(id); return p ? p.img || p.after : ""; });
-        return '<button class="bgcard" data-boardi="' + i + '" style="animation-delay:' + i * 50 + 'ms"><span class="col3">' + imgs.map(function (s) { return '<img src="' + s + '" alt="">'; }).join("") +
-          "</span><b>" + esc(b.name) + "</b><small>" + b.posts.length + " looks</small></button>";
+        return '<button class="bgcard' + (b.saved ? " savedb" : "") + '" data-boardi="' + i + '" style="animation-delay:' + i * 50 + 'ms"><span class="col3">' + imgs.map(function (s) { return '<img src="' + s + '" alt="" loading="lazy">'; }).join("") +
+          (b.saved ? '<i class="bmark">' + icon("bookmark") + "</i>" : "") + "</span><b>" + esc(b.name) + "</b><small>" + (b.saved ? "Everything you saved · " : "") + b.posts.length + " looks</small></button>";
       }).join("") + '<button class="bgcard new" data-act="new-board"><span class="col3">' + icon("plus") + "</span><b>New board</b><small>Collect ideas</small></button></div>";
       else content = S.myPosts.length ? '<div class="masonry" style="padding:0 0 20px">' + S.myPosts.map(A.postCard).join("") + "</div>" :
         '<div class="empty" style="padding:30px 0"><div class="blob">' + icon("image") + "</div><h2>No posts yet</h2><p>Share a “Want this” and let masters come to you.</p>" +
@@ -567,6 +591,8 @@
     var cur = A.current(); if (!cur || !cur.contains(e.target)) return;
     var t = e.target.closest("[data-profile],[data-like],[data-open],[data-chat],[data-startbook]");
     if (!t || !t.dataset.profile) return;
-    go("master", { id: t.dataset.profile });
+    var who = t.dataset.profile, pp = P[who];
+    if (!pp || who === "me") return;
+    go(pp.kind === "client" ? "person" : "master", { id: who });
   });
 })();

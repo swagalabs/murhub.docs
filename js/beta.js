@@ -83,9 +83,39 @@
     setStatus(def.darkStatus);
     refreshMarks();
     if (def.mount) def.mount(el, params || {});
+    lazyScan(el);
     location.hash = name;
     $("#jump").value = name;
   }
+  /* lazy images: load when the card comes near the visible part of its scroll area */
+  var ios = new WeakMap();
+  function ioFor(rootEl) {
+    var io = ios.get(rootEl || document);
+    if (!io) {
+      io = new IntersectionObserver(function (ents) {
+        ents.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          var im = en.target; io.unobserve(im);
+          if (im.dataset.src) { im.src = im.dataset.src; im.removeAttribute("data-src"); }
+        });
+      }, { root: rootEl || null, rootMargin: "700px 0px" });
+      ios.set(rootEl || document, io);
+    }
+    return io;
+  }
+  function lazyScan(scope) {
+    if (!scope || !scope.querySelectorAll) return;
+    var list = scope.matches && scope.matches("img[data-src]") ? [scope] : Array.prototype.slice.call(scope.querySelectorAll("img[data-src]"));
+    list.forEach(function (im) {
+      if (window.MF_REMOTE_FAIL && im.dataset.remote) { var card = im.closest(".post"); if (card) card.remove(); return; }
+      ioFor(im.closest(".scroll, .hscroll")).observe(im);
+    });
+  }
+  window.MF_LAZY = lazyScan;
+  document.addEventListener("error", function (e) {
+    var im = e.target; if (!im || im.tagName !== "IMG" || !im.dataset.remote) return;
+    window.MF_REMOTE_FAIL = true; var card = im.closest(".post"); if (card) card.remove();
+  }, true);
   function back() {
     if (stack.length < 2) return;
     stack.pop();
@@ -340,10 +370,11 @@
   };
 
   /* ---------- screens: app ---------- */
+  function ratio(id) { var r = ["3/4", "4/5", "2/3", "1/1", "3/4", "5/7"], n = 0; for (var k = 0; k < id.length; k++) n += id.charCodeAt(k); return r[n % r.length]; }
   function postCard(p, i) {
     var by = P[p.by], delay = ' style="animation-delay:' + Math.min(i * 45, 500) + 'ms"';
     var avClass = "av" + (by.kind === "salon" ? " salon" : "");
-    var meta = '<div class="meta"' + (by.kind !== "client" && by.kind !== undefined && p.by !== "me" ? ' data-profile="' + p.by + '"' : "") + '><img class="' + avClass + '" src="' + by.av + '" alt=""><b>' + esc(by.name) + "</b>" +
+    var meta = '<div class="meta"' + (p.by !== "me" ? ' data-profile="' + p.by + '"' : "") + '><img class="' + avClass + '" src="' + by.av + '" alt=""><b' + (by.anon ? ' class="handle"' : "") + ">" + esc(by.name) + "</b>" +
       (p.likes ? '<button class="like' + (S.liked[p.id] ? " on" : "") + '" data-like="' + p.id + '">' + icon("heart") + "<span>" + (p.likes + (S.liked[p.id] ? 1 : 0)) + "</span></button>" : "") + "</div>";
     if (p.type === "text") {
       var bg = p.color === "p" ? "var(--p)" : "var(--s)";
@@ -355,7 +386,7 @@
     if (p.type === "ba") {
       media = '<div class="ba"><img src="' + p.before + '" alt=""><img src="' + p.after + '" alt=""></div>' +
         '<span class="ba-lbl" style="left:8px">Before</span><span class="ba-lbl" style="left:calc(50% + 6px)">After</span>';
-    } else media = '<img src="' + p.img + '" alt="">';
+    } else media = p.remote ? '<img data-src="' + p.img + '" data-remote="1" alt="" style="aspect-ratio:' + ratio(p.id) + '">' : '<img src="' + p.img + '" alt="">';
     var tag = p.type === "want" ? '<span class="tag want">' + icon("sparkle") + "Want this</span>" :
       p.type === "result" ? '<span class="tag">' + icon("star") + "My result</span>" : "";
     var price = p.price && p.type !== "ba" ? '<span class="price">' + p.price + "</span>" : "";
@@ -363,7 +394,7 @@
   }
 
   function feedPosts() {
-    var list = S.myPosts.concat(MF.POSTS);
+    var list = S.myPosts.concat(MF.POSTS).filter(function (p) { return !(p.remote && window.MF_REMOTE_FAIL); });
     if (S.feedTab === "For you" && S.cats.length) {
       list.sort(function (a, b) { return (S.cats.indexOf(b.cat) >= 0) - (S.cats.indexOf(a.cat) >= 0); });
     } else if (S.feedTab === "Nearby") {
@@ -454,18 +485,21 @@
   function saveSheet(btn) {
     if (needAuth("Sign up to save looks")) return;
     var id = stack[stack.length - 1].params && stack[stack.length - 1].params.id;
-    var boards = S.boards ? S.boards.map(function (x) { return x.name; }) : ["Nails ideas", "Summer hair", "Tattoo someday"];
-    sheet('<h2>Save to board</h2><div class="boards">' + boards.map(function (b, i) {
-      var cov = S.boards && S.boards[i] && S.boards[i].posts[0] ? postById(S.boards[i].posts[0]) : null;
-      return '<button class="board" data-board="' + b + '"><img src="' + (cov ? cov.img || cov.after : ["media/nails-soft.jpg", "media/hair-waves.jpg", "media/tattoo-flower.jpg"][i % 3]) + '" alt=""><b>' + b + "</b></button>";
+    var boards = S.boards || [];
+    function cover(bd, i) { var c = bd.posts[0] ? postById(bd.posts[0]) : null; return c ? c.img || c.after : ["media/nails-soft.jpg", "media/hair-waves.jpg", "media/tattoo-flower.jpg"][i % 3]; }
+    sheet('<h2>Save</h2><p class="sub" style="margin:0">Everything you save goes to Saved. Add it to a board too, if you like.</p><div class="boards">' + boards.map(function (bd, i) {
+      return '<button class="board' + (bd.saved ? " savedb" : "") + '" data-board="' + i + '"><span class="bimg"><img src="' + cover(bd, i) + '" alt="">' + (bd.saved ? '<i class="bmark">' + icon("bookmark") + "</i>" : "") + "</span><b>" + esc(bd.name) + "</b></button>";
     }).join("") + '<button class="board new" data-board="new"><span>' + icon("plus") + "</span><b>New board</b></button></div>",
     function (sh, close) {
       sh.addEventListener("click", function (e) {
         var b = e.target.closest("[data-board]"); if (!b) return;
         S.saved[id] = true; close();
-        if (S.boards) { var bd = S.boards.filter(function (x) { return x.name === b.dataset.board; })[0]; if (!bd && b.dataset.board === "new") { bd = { name: "New board", posts: [] }; S.boards.push(bd); } if (bd && bd.posts.indexOf(id) < 0) bd.posts.unshift(id); }
+        var bd = b.dataset.board === "new" ? null : boards[+b.dataset.board];
+        if (!bd) { bd = { name: "New board", posts: [] }; boards.push(bd); }
+        if (boards[0] && boards[0].saved && boards[0].posts.indexOf(id) < 0) boards[0].posts.unshift(id);
+        if (bd.posts.indexOf(id) < 0) bd.posts.unshift(id);
         var sv = $(".stats [data-act=save]", current); if (sv) { sv.classList.add("on"); $("span", sv).textContent = "Saved"; }
-        toast(b.dataset.board === "new" ? "Saved to a new board" : "Saved to " + b.dataset.board, "bookmark");
+        toast(bd.saved ? "Saved" : "Saved to " + bd.name, "bookmark");
       });
     });
   }
@@ -525,7 +559,7 @@
         '<button class="iconbtn glass" data-act="share" aria-label="Share">' + icon("share") + "</button>" +
         '<button class="iconbtn glass" data-act="more" aria-label="More">' + icon("more") + "</button></div>" +
         '<div class="scroll post-scroll' + (p.type === "ba" ? " pass" : "") + '"><div class="post-spacer' + (p.type === "text" ? " short" : "") + '"></div><div class="post-body">' +
-        '<div class="who"' + (by.kind !== "client" ? ' data-profile="' + p.by + '"' : "") + '><img class="av' + (by.kind === "salon" ? " salon" : "") + '" src="' + by.av + '" alt=""><div class="grow"><b>' + esc(by.name) + "</b><span>" +
+        '<div class="who"' + (p.by !== "me" ? ' data-profile="' + p.by + '"' : "") + '><img class="av' + (by.kind === "salon" ? " salon" : "") + '" src="' + by.av + '" alt=""><div class="grow"><b' + (by.anon ? ' class="handle"' : "") + ">" + esc(by.name) + "</b><span>" +
         (by.kind === "client" ? "Client" : esc(by.cat) + " · " + esc(by.area)) + (by.online ? ' · <em class="on">online</em>' : "") + "</span></div>" +
         (by.kind !== "client" ? '<button class="pill ghost" data-act="follow">Follow</button>' : "") + "</div>" +
         (p.title ? "<h2>" + esc(p.title) + "</h2>" : "") +
@@ -696,7 +730,7 @@
         '<img class="av" src="' + m.av + '" alt="" style="width:40px;height:40px"><div class="grow"><b>' + esc(m.name) + "</b><span>" +
         (S.as && S.as !== "client" ? "Client" + (m.minor ? " · 14–17" : "") : m.online ? '<em class="on">online</em>' : "usually replies within an hour") + '</span></div>' + (S.as && S.as !== "client" ? '<button class="iconbtn" data-act="m-offer" data-who="' + q.who + '" aria-label="Create booking">' : '<button class="iconbtn" data-startbook="' + q.who + '" aria-label="Book">') + icon("calendar") + "</button></div>" +
         '<div class="scroll chat-body" id="msgs"><div class="daychip">Today</div></div>' +
-        '<div class="composer"><div class="attach" id="att"></div><div class="crow"><label class="iconbtn" aria-label="Photo">' + icon("image") + '<input type="file" accept="image/*" hidden></label>' +
+        '<div class="composer"><div class="attach" id="att"></div><div class="crow"><button class="iconbtn cplus" data-cplus aria-label="Attach">' + icon("plus", ' stroke-width="2.4"') + '</button><input type="file" accept="image/*" hidden id="cfile">' +
         '<textarea id="msg" rows="1" placeholder="Message ' + esc(m.short) + '…"></textarea><button class="iconbtn send" data-act="send" aria-label="Send">' + icon("mic") + "</button></div></div>";
     },
     mount: function (el, q) {
@@ -717,6 +751,11 @@
         if (msg.kind === "ctx") { div.className += " ctxmsg"; div.innerHTML = ctxCard(msg.c, false); }
         else if (msg.kind === "voice") div.innerHTML = '<span class="voice">' + icon("mic") + '<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><small>0:0' + msg.sec + "</small></span>";
         else if (msg.kind === "img") div.innerHTML = '<img src="' + msg.src + '" alt="">';
+        else if (msg.kind === "board") {
+          div.className += " boardmsg";
+          div.innerHTML = '<button class="bcard" data-openboard="' + (msg.i === undefined ? "" : msg.i) + '"><span class="bthumbs">' + msg.imgs.map(function (s) { return '<img src="' + s + '" alt="">'; }).join("") +
+            '</span><span class="bmeta">' + (msg.saved ? icon("bookmark") : icon("image")) + "<b>" + esc(msg.name) + "</b><small>" + msg.count + " looks</small></span></button>";
+        }
         else if (msg.kind === "offer" && msg.from === "me") {
           div.className = "msg them offer mine" + (anim ? " pop" : "");
           div.innerHTML = "<b>" + icon("calendar") + "Booking sent</b><p>" + msg.text + '</p><em class="state ' + (msg.done ? "ok" : "wait") + '">' + (msg.done ? "Confirmed by client" : "Waiting for client") + "</em>";
@@ -764,6 +803,9 @@
       });
       el.addEventListener("click", function (e) {
         if (e.target.closest("[data-rmatt]")) { th.pending = null; renderAtt(); syncBtn(); return; }
+        var ob = e.target.closest("[data-openboard]");
+        if (ob) { if (ob.dataset.openboard !== "" && msgFromMe(ob)) return go("board", { i: +ob.dataset.openboard }); return toast("Opens their board", "image"); }
+        if (e.target.closest("[data-cplus]")) return plusMenu();
         if (!e.target.closest("[data-act=accept-offer]")) return;
         var o = th.msgs.filter(function (x) { return x.kind === "offer"; }).pop(); o.done = true;
         var svc = (MF.SERVICES[q.who] || [])[0];
@@ -772,6 +814,36 @@
         e.target.closest("button").disabled = true; e.target.closest("button").textContent = "Confirmed";
         toast("Booked with " + m.short + " — see it in Bookings", "check");
       });
+      function msgFromMe(el2) { var m2 = el2.closest(".msg"); return m2 && m2.classList.contains("me"); }
+      function plusMenu() {
+        var pro = S.as && S.as !== "client";
+        sheet('<h2>Send</h2><div class="choices" style="margin-top:12px">' +
+          '<button class="choice slim" data-cp="photo"><span class="ic">' + icon("image") + "</span><span><b>Photo</b><span>From your gallery</span></span></button>" +
+          (!pro ? '<button class="choice slim" data-cp="board"><span class="ic">' + icon("bookmark") + "</span><span><b>Board</b><span>Send one of your boards — " + esc(m.short) + " sees all the looks</span></span></button>" : "") +
+          (pro ? '<button class="choice slim" data-cp="offer"><span class="ic">' + icon("calendar") + "</span><span><b>Booking</b><span>Send a booking card to confirm</span></span></button>" : "") +
+          "</div>", function (sh, close) {
+            sh.addEventListener("click", function (e2) {
+              var b = e2.target.closest("[data-cp]"); if (!b) return; close();
+              if (b.dataset.cp === "photo") return $("#cfile", el).click();
+              if (b.dataset.cp === "offer") return setTimeout(function () { window.MFX.act["m-offer"]({ dataset: { who: q.who } }); }, 220);
+              setTimeout(boardPicker, 220);
+            });
+          });
+      }
+      function boardPicker() {
+        var bs = S.boards || [];
+        sheet('<h2>Send a board</h2><div class="boards">' + bs.map(function (bd, i) {
+          var c = bd.posts[0] ? postById(bd.posts[0]) : null;
+          return '<button class="board' + (bd.saved ? " savedb" : "") + '" data-sendb="' + i + '"><span class="bimg"><img src="' + (c ? c.img || c.after : "media/nails-soft.jpg") + '" alt="">' +
+            (bd.saved ? '<i class="bmark">' + icon("bookmark") + "</i>" : "") + "</span><b>" + esc(bd.name) + "</b><small>" + bd.posts.length + " looks</small></button>";
+        }).join("") + "</div>", function (sh, close) {
+          sh.addEventListener("click", function (e2) {
+            var b = e2.target.closest("[data-sendb]"); if (!b) return; close();
+            var bd = bs[+b.dataset.sendb], imgs = bd.posts.slice(0, 3).map(function (id) { var pp = postById(id); return pp ? pp.img || pp.after : ""; }).filter(Boolean);
+            push({ from: "me", kind: "board", i: +b.dataset.sendb, name: bd.name, imgs: imgs, count: bd.posts.length, saved: !!bd.saved }); reply();
+          });
+        });
+      }
       renderAtt();
       if (th.pending) {
         inp.value = th.pending.type === "svc" ? "Hi! I’d like " + th.pending.names + ". " + th.pending.day + " has no free time — could you fit me in?" : "Hi! Can you do this look for me?";
@@ -782,9 +854,10 @@
 
   /* ---------- "+" : post or booking ---------- */
   function plusSheet() {
-    sheet('<h2>Create</h2><p class="sub" style="margin:0 0 6px">Share something or find a master for a date.</p><div class="choices" style="margin-top:14px">' +
-      '<button class="choice" data-plus="post"><span class="ic">' + icon("image") + "</span><span><b>New post</b><span>Want this, my result or a question</span></span></button>" +
-      '<button class="choice" data-plus="find"><span class="ic">' + icon("calendar") + "</span><span><b>Book something</b><span>Tell us what and when — we’ll find free masters</span></span></button></div>",
+    sheet('<h2>What would you like to do?</h2><div class="choices" style="margin-top:14px">' +
+      '<button class="choice big on" data-plus="find"><span class="ic">' + icon("calendar") + "</span><span><b>Book something</b><span>Haircut, nails, tattoo, piercing — pick what and when, see free masters</span></span></button>" +
+      '<p class="small" style="margin:6px 4px 0">Or share something</p>' +
+      '<button class="choice slim" data-plus="post"><span class="ic">' + icon("image") + "</span><span><b>New post</b><span>Want this, my result or a question</span></span></button></div>",
       function (sh, close) {
         sh.addEventListener("click", function (e) {
           var b = e.target.closest("[data-plus]"); if (!b) return;
@@ -849,7 +922,7 @@
 
   SCREENS.find = {
     html: function () {
-      S.find = S.find || { cat: S.cats[0] && S.cats[0] !== "Piercing" ? S.cats[0] : "Nails", when: "This week", price: "Any" };
+      S.find = S.find || { cat: S.cats[0] && ["Hair", "Nails", "Tattoo", "Piercing"].indexOf(S.cats[0]) >= 0 ? S.cats[0] : "Hair", when: "This week", price: "Any" };
       return '<div class="topbar"><button class="iconbtn" data-act="back" aria-label="Back">' + icon("back") + '</button><b class="grow" style="text-align:center;font-family:Nunito;font-size:17px">Book something</b><span style="width:42px"></span></div>' +
         '<div class="scroll pad"><div id="fnd"></div><div style="height:40px"></div></div>';
     },
@@ -880,7 +953,7 @@
         order.forEach(function (t) { groups[t].sort(f.sort === "Cheapest" ? cheap : soon); });
         order.sort(function (a, b) { return groups[b].length - groups[a].length || a.localeCompare(b); });
         var total = 0; order.forEach(function (t) { total += groups[t].length; });
-        $("#fnd", el).innerHTML = row("What", "cat", ["Hair", "Nails", "Tattoo"]) + row("When", "when", ["Today", "Tomorrow", "This week", "Any time"]) +
+        $("#fnd", el).innerHTML = row("What", "cat", ["Hair", "Nails", "Tattoo", "Piercing"]) + row("When", "when", ["Today", "Tomorrow", "This week", "Any time"]) +
           row("Budget", "price", ["Up to €40", "Up to €80", "Any"]) +
           '<div class="res-head"><h3 class="lbl">Pick a service</h3>' +
           '<div class="mini-seg">' + ["Soonest", "Cheapest"].map(function (o) {
@@ -1028,6 +1101,7 @@
   };
   document.addEventListener("DOMContentLoaded", function () {
     root = $(".screen-wrap");
+    new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) lazyScan(n); }); }); }).observe(root, { childList: true, subtree: true });
     root.addEventListener("click", onClick);
     deck();
     applyTheme();
