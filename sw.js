@@ -1,5 +1,5 @@
 /* Morfana beta — offline cache. Bump VERSION after every change so phones pick it up. */
-var VERSION = "morfana-beta-9";
+var VERSION = "morfana-beta-10";
 var FILES = [
 "./",
 "beta.html",
@@ -52,7 +52,9 @@ var FILES = [
 "media/tattoo-flower.jpg"
 ];
 self.addEventListener("install", function (e) {
-  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(VERSION).then(function (c) {
+    return c.addAll(FILES.map(function (f) { return new Request(f, { cache: "reload" }); }));
+  }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
@@ -66,7 +68,8 @@ self.addEventListener("fetch", function (e) {
   if (url.origin !== location.origin) return;
   var fresh = /\.(html|js|css|webmanifest)$/.test(url.pathname) || url.pathname.endsWith("/");
   if (fresh) {
-    e.respondWith(fetch(e.request).then(function (r) {
+    /* always revalidate pages, scripts and styles, so a new push shows up on the next launch */
+    e.respondWith(fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" }).then(function (r) {
       var copy = r.clone(); caches.open(VERSION).then(function (c) { c.put(e.request, copy); }); return r;
     }).catch(function () { return caches.match(e.request, { ignoreSearch: true }); }));
   } else {

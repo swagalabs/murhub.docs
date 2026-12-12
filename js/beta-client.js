@@ -514,7 +514,7 @@
         link("toast", "Privacy policy", "", ' data-msg="Privacy policy opens in the browser"') + "</div>" +
         (S.user ? '<div class="sgroup" style="margin-top:22px"><button class="srow" data-act="logout"><span class="grow"><b>Log out</b></span></button>' +
           '<button class="srow danger" data-act="delete-acc"><span class="grow"><b>Delete account</b></span></button></div>' : "") +
-        '<p class="small" style="text-align:center;margin:22px 0 40px">' + A.NAME + " beta · build 3</p></div>";
+        '<p class="small" style="text-align:center;margin:22px 0 40px">' + A.NAME + " beta · build 6.2</p></div>";
     },
     mount: function (el) {
       el.addEventListener("click", function (e) {

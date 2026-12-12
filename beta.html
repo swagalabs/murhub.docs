@@ -17,7 +17,7 @@
 </head>
 <body>
   <div class="deck">
-    <span class="brand"><span id="deck-mark"></span>morfana <span style="font-weight:600;font-size:12px;opacity:.6">beta · build 6</span></span>
+    <span class="brand"><span id="deck-mark"></span>morfana <span style="font-weight:600;font-size:12px;opacity:.6">beta · build 6.2</span></span>
     <span class="seg"><button data-set="palette" data-v="coral">Coral</button><button data-set="palette" data-v="tomato">Tomato</button></span>
     <span class="seg"><button data-set="as" data-v="client">Client</button><button data-set="as" data-v="master">Master</button><button data-set="as" data-v="salon">Salon</button></span>
     <span class="seg"><button data-set="mode" data-v="light">Light</button><button data-set="mode" data-v="dark">Dark</button></span>
@@ -65,7 +65,15 @@
   <script src="js/beta-more.js"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:" && !/claude\.ai|claudeusercontent/.test(location.hostname)) {
-      window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
+          document.addEventListener("visibilitychange", function () { if (!document.hidden) reg.update(); });
+        }).catch(function () {});
+      });
+      var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (hadController && !reloaded) { reloaded = true; location.reload(); }
+      });
     }
   </script>
 </body>
