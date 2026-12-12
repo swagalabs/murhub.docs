@@ -115,6 +115,11 @@
       m.appendChild(cols[0]); m.appendChild(cols[1]);
     });
   }
+  function settle(sel, el) {
+    var box = el.querySelector(sel); if (!box) return;
+    if (box.dataset.r) box.classList.add("settled"); box.dataset.r = "1";
+  }
+  window.MF_SETTLE = settle;
   function lazyScan(scope) {
     if (!scope || !scope.querySelectorAll) return;
     layoutMasonry(scope);
@@ -125,6 +130,19 @@
     });
   }
   window.MF_LAZY = lazyScan;
+  var PRESS = ".choice, .tile, .chip, .svc, .slot, .fchip, .day, .stype > button, .offer2, .mcard, .bgcard, .board, .seg-tabs button, .mini-seg button, .catcard, .thread, .teamcard, .req .btn";
+  var pressed = null;
+  document.addEventListener("pointerdown", function (e) {
+    var t = e.target.closest(PRESS); if (!t || !t.animate) return;
+    pressed = t; t.animate([{ transform: "scale(1)" }, { transform: "scale(.965)" }], { duration: 110, easing: "ease-out", fill: "forwards" });
+  }, true);
+  function release() {
+    if (!pressed) return; var t = pressed; pressed = null;
+    t.animate([{ transform: "scale(.965)" }, { transform: "scale(1.02)", offset: 0.6 }, { transform: "scale(1)" }], { duration: 340, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" })
+      .onfinish = function () { t.getAnimations().forEach(function (a) { a.cancel(); }); };
+  }
+  document.addEventListener("pointerup", release, true);
+  document.addEventListener("pointercancel", release, true);
   document.addEventListener("error", function (e) {
     var im = e.target; if (!im || im.tagName !== "IMG" || !im.dataset.remote) return;
     window.MF_REMOTE_FAIL = true; var card = im.closest(".post"); if (card) card.remove();
@@ -206,11 +224,18 @@
   SCREENS.splash = {
     darkStatus: true,
     html: function () {
+      var pal = palette(), hi = mix(pal.primary, "#ffffff", 0.6);
+      var letters = NAME.split("").map(function (ch, i) { return '<i style="animation-delay:' + (520 + i * 45) + 'ms">' + ch + "</i>"; }).join("");
       return '<div class="screen splash" style="position:absolute;inset:0"><div class="lock">' +
-        '<span class="splash-tile" data-mark="76"></span>' +
-        '<div class="word">' + NAME + '</div><div class="tagline">Beauty inspiration &amp; booking</div></div></div>';
+        '<span class="splash-tile intro"><svg viewBox="0 0 64 64" width="76" height="76" aria-hidden="true">' +
+        '<circle class="c1" cx="24" cy="32" r="17" fill="' + pal.primary + '"/><circle class="c2" cx="40" cy="32" r="17" fill="' + pal.secondary + '"/>' +
+        '<path class="lensx" d="M32 17.8a17 17 0 0 1 0 28.4a17 17 0 0 1 0-28.4z" fill="' + hi + '"/></svg></span>' +
+        '<div class="word">' + letters + '</div><div class="tagline">Beauty inspiration &amp; booking</div></div></div>';
     },
-    mount: function () { setTimeout(function () { if (current && current.dataset.screen === "splash") go("welcome", {}, "fade"); }, 1700); }
+    mount: function (el) {
+      setTimeout(function () { if (current === el) el.classList.add("out"); }, 1450);
+      setTimeout(function () { if (current === el) go("welcome", {}, "fade"); }, 1700);
+    }
   };
 
   SCREENS.welcome = {
@@ -407,7 +432,8 @@
     } else media = p.remote ? '<img data-src="' + p.img + '" data-remote="1" alt="" style="aspect-ratio:' + ratio(p.id) + '">' : '<img src="' + p.img + '" alt="" style="aspect-ratio:' + ratio(p.id) + '">';
     var tag = p.type === "want" ? '<span class="tag want">' + icon("sparkle") + "Want this</span>" :
       p.type === "result" ? '<span class="tag">' + icon("star") + "My result</span>" : "";
-    var price = p.price && p.type !== "ba" ? '<span class="price">' + p.price + "</span>" : "";
+    var pseed = 0; for (var q = 0; q < p.id.length; q++) pseed = (pseed * 31 + p.id.charCodeAt(q)) % 1000;
+    var price = p.price && p.type !== "ba" && pseed % 10 < 3 ? '<span class="price">' + p.price + "</span>" : "";
     return '<article class="post"' + delay + '><div class="media" data-open="' + p.id + '">' + media + tag + price + "</div>" + meta + "</article>";
   }
 
@@ -666,6 +692,7 @@
     mount: function (el) {
       function render() {
         var list = slots(S.bk.master, S.bk.day), m = P[S.bk.master];
+        settle("#slots", el);
         $("#slots", el).innerHTML = "<h3 class=\"lbl\">" + dayLabel(S.bk.day) + "</h3>" + (list.length ?
           '<div class="slots">' + list.map(function (t, i) {
             return '<button class="slot' + (S.bk.time === t ? " on" : "") + '" data-time="' + t + '" style="animation-delay:' + i * 35 + 'ms">' + t + "</button>";
@@ -873,7 +900,7 @@
   /* ---------- "+" : post or booking ---------- */
   function plusSheet() {
     sheet('<h2>What would you like to do?</h2><div class="choices" style="margin-top:14px">' +
-      '<button class="choice big on" data-plus="find"><span class="ic">' + icon("calendar") + "</span><span><b>Book something</b><span>Haircut, nails, tattoo, piercing — pick what and when, see free masters</span></span></button>" +
+      '<button class="choice big" data-plus="find"><span class="ic">' + icon("calendar") + "</span><span><b>Book something</b><span>Haircut, nails, tattoo, piercing — pick what and when, see free masters</span></span></button>" +
       '<p class="small" style="margin:6px 4px 0">Or share something</p>' +
       '<button class="choice slim" data-plus="post"><span class="ic">' + icon("image") + "</span><span><b>New post</b><span>Want this, my result or a question</span></span></button></div>",
       function (sh, close) {
@@ -900,6 +927,7 @@
       function render() {
         var d = S.draft, isText = d.type === "text";
         var hint = { want: "Show the look you want. Masters nearby can reply with an offer.", result: "Show your new look and tag the master who did it.", text: "Ask the community — recommendations, ideas, anything beauty." }[d.type];
+        settle("#cmp", el);
         $("#cmp", el).innerHTML = '<p class="small" style="margin:10px 2px 14px">' + hint + "</p>" +
           (isText ? '<div class="textpost big" style="background:var(--s)"><textarea id="d-text" rows="4" placeholder="Type your question…">' + esc(d.text) + "</textarea></div>" :
             '<div class="cmp-preview"><img src="' + d.img + '" alt=""></div><div class="gallery hscroll"><label class="gpick add">' + icon("camera") + '<input type="file" accept="image/*" hidden></label>' +
@@ -971,6 +999,7 @@
         order.forEach(function (t) { groups[t].sort(f.sort === "Cheapest" ? cheap : soon); });
         order.sort(function (a, b) { return groups[b].length - groups[a].length || a.localeCompare(b); });
         var total = 0; order.forEach(function (t) { total += groups[t].length; });
+        settle("#fnd", el);
         $("#fnd", el).innerHTML = row("What", "cat", ["Hair", "Nails", "Tattoo", "Piercing"]) + row("When", "when", ["Today", "Tomorrow", "This week", "Any time"]) +
           row("Budget", "price", ["Up to €40", "Up to €80", "Any"]) +
           '<div class="res-head"><h3 class="lbl">Pick a service</h3>' +

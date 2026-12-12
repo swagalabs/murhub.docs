@@ -103,7 +103,8 @@
         var r = S.sr;
         $("#sclr", el).style.display = r.q || r.cat ? "" : "none";
         if (r.view === "Map") { body.className = "sbody map-mode"; body.innerHTML = filterChips() + mapHtml(); mountMap(body); return; }
-        body.className = "sbody scroll";
+        if (window.MF_SETTLE) MF_SETTLE("#sbody", el);
+        body.className = "sbody scroll" + (body.dataset.r ? " settled" : "");
         if (!r.cat && !r.q) {
           body.innerHTML = '<div class="pad"><h3 class="lbl">Categories</h3></div><div class="cats hscroll">' + MF.CATEGORIES.map(function (c, i) {
             return '<button class="catcard" data-scat="' + c.key + '" style="animation-delay:' + i * 40 + 'ms"' + (c.soon ? " disabled" : "") + '><img src="' + c.img + '" alt=""><span class="catic">' + (window.MF_CATICON ? '<i class="catglass">' + MF_CATICON(c.key, 20) + "</i>" : "") + "</span><b>" + c.key + "</b>" + (c.soon ? '<span class="soon">Soon</span>' : "") + "</button>";
@@ -514,7 +515,7 @@
         link("toast", "Privacy policy", "", ' data-msg="Privacy policy opens in the browser"') + "</div>" +
         (S.user ? '<div class="sgroup" style="margin-top:22px"><button class="srow" data-act="logout"><span class="grow"><b>Log out</b></span></button>' +
           '<button class="srow danger" data-act="delete-acc"><span class="grow"><b>Delete account</b></span></button></div>' : "") +
-        '<p class="small" style="text-align:center;margin:22px 0 40px">' + A.NAME + " beta · build 6.2</p></div>";
+        '<p class="small" style="text-align:center;margin:22px 0 40px">' + A.NAME + " beta · build 6.3</p></div>";
     },
     mount: function (el) {
       el.addEventListener("click", function (e) {

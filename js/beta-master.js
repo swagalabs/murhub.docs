@@ -343,6 +343,7 @@
       var pics = ["nails-soft.jpg", "nails-red.jpg", "nails-detail.jpg", "nails-hands.jpg", "nails-french.jpg", "nails-chrome.jpg"];
       function render() {
         var d = S.mdraft;
+        if (window.MF_SETTLE) MF_SETTLE("#mw", el);
         $("#mw", el).innerHTML = (d.type === "Update" ? '<div class="textpost big" style="background:var(--p);margin-top:14px"><textarea id="mwt" rows="4" placeholder="e.g. Two free slots tomorrow — 14:00 and 16:30">' + esc(d.text) + "</textarea></div>" :
           (d.type === "Before & after" ? '<div class="ba2"><img src="media/nails-before.jpg" alt=""><img src="media/nails-after.jpg" alt=""><span class="ba-lbl" style="left:8px">Before</span><span class="ba-lbl" style="left:calc(50% + 6px)">After</span></div>' :
             '<div class="cmp-preview" style="margin-top:14px"><img src="' + d.img + '" alt=""></div><div class="gallery hscroll"><label class="gpick add">' + icon("camera") + '<input type="file" accept="image/*" hidden></label>' +
