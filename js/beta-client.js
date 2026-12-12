@@ -106,7 +106,7 @@
         body.className = "sbody scroll";
         if (!r.cat && !r.q) {
           body.innerHTML = '<div class="pad"><h3 class="lbl">Categories</h3></div><div class="cats hscroll">' + MF.CATEGORIES.map(function (c, i) {
-            return '<button class="catcard" data-scat="' + c.key + '" style="animation-delay:' + i * 40 + 'ms"' + (c.soon ? " disabled" : "") + '><img src="' + c.img + '" alt=""><b>' + c.key + "</b>" + (c.soon ? '<span class="soon">Soon</span>' : "") + "</button>";
+            return '<button class="catcard" data-scat="' + c.key + '" style="animation-delay:' + i * 40 + 'ms"' + (c.soon ? " disabled" : "") + '><img src="' + c.img + '" alt=""><span class="catic">' + (window.MF_CATICON ? '<i class="catglass">' + MF_CATICON(c.key, 20) + "</i>" : "") + "</span><b>" + c.key + "</b>" + (c.soon ? '<span class="soon">Soon</span>' : "") + "</button>";
           }).join("") + "</div>" +
             '<div class="pad"><h3 class="lbl">Trending in Vilnius</h3><div class="chips">' + [["Nails", "Chrome"], ["Hair", "Balayage"], ["Tattoo", "Fine line"], ["Nails", "French"], ["Hair", "Curly"], ["Tattoo", "Botanical"]].map(function (x) {
               return '<button class="chip sm" data-scat="' + x[0] + '" data-sstyle="' + x[1] + '">' + x[1] + "</button>";
@@ -117,7 +117,7 @@
         }
         var list = searchResults();
         var cat = MF.CATEGORIES.filter(function (c) { return c.key === r.cat; })[0];
-        body.innerHTML = (cat ? '<div class="stylerow hscroll"><button class="chip sm' + (!r.style ? " on" : "") + '" data-sstyle="">All ' + cat.key.toLowerCase() + "</button>" +
+        body.innerHTML = (cat ? '<div class="stylerow hscroll"><button class="chip sm withic' + (!r.style ? " on" : "") + '" data-sstyle="">' + (window.MF_CATICON ? MF_CATICON(cat.key, 16) : "") + "All " + cat.key.toLowerCase() + "</button>" +
           cat.styles.map(function (s) { return '<button class="chip sm' + (r.style === s ? " on" : "") + '" data-sstyle="' + s + '">' + s + "</button>"; }).join("") + "</div>" : "") +
           filterChips() +
           '<div class="pad"><h3 class="lbl" style="margin-top:8px">' + list.length + " result" + (list.length === 1 ? "" : "s") + "</h3></div>" +
@@ -180,7 +180,7 @@
       '<span class="medot" style="left:' + MAP.me[0] / 4 + "%;top:" + MAP.me[1] / 6.4 + '%"></span>' + pins + "</div>" +
       '<div class="map-tools"><button class="iconbtn" data-act="map-me" aria-label="My location">' + icon("pin") + "</button></div>" +
       '<div class="map-cats">' + ["All", "Hair", "Nails", "Tattoo", "Piercing"].map(function (c) {
-        return '<button class="fchip' + ((S.sr.cat || "All") === c ? " on" : "") + '" data-mapcat="' + c + '">' + c + "</button>";
+        return '<button class="fchip' + ((S.sr.cat || "All") === c ? " on" : "") + '" data-mapcat="' + c + '">' + (c !== "All" && window.MF_CATICON ? MF_CATICON(c, 16) : "") + c + "</button>";
       }).join("") + "</div>" +
       '<div class="map-cards hscroll">' + LIST.map(function (k) {
         var m = P[k], sv = MF.SERVICES[k][0];
@@ -444,8 +444,8 @@
         '<div style="height:8px"></div><button class="pill" data-tab="plus">Create a post</button></div>';
       return head("Profile", '<button class="iconbtn" data-act="share" aria-label="Share profile">' + icon("share") + '</button><button class="iconbtn" data-go="settings" aria-label="Settings">' + icon("sliders") + "</button>") +
         '<div class="scroll pad"><div class="me-card"><img class="av" src="' + P.me.av + '" alt="" style="width:72px;height:72px"><span class="grow"><b>' + esc(S.user.name) + "</b><small>@denys · Vilnius</small>" +
-        '<span class="pst"><b>' + S.myPosts.length + "</b> posts · <b>" + Object.keys(S.following).length + "</b> following</span></span></div>" +
-        '<button class="btn ghost slim" style="margin-top:12px" data-act="toast" data-msg="Edit profile: photo, name, bio">Edit profile</button>' +
+        '<span class="pst"><b>' + S.myPosts.length + "</b> posts · <b>" + Object.keys(S.following).length + "</b> following</span></span>" +
+        '<button class="pill ghost editp" data-act="toast" data-msg="Edit profile: photo, name, bio">' + icon("edit") + "Edit</button></div>" +
         '<h3 class="lbl">Tools</h3><div class="tools hscroll">' +
         '<button class="toolcard" data-go="tryon"><span class="ic">' + icon("brush") + "</span><b>Tattoo try-on</b><small>See a design on your skin</small><em>18+</em></button>" +
         '<button class="toolcard soon" data-act="toast" data-msg="Nail try-on is planned after the MVP"><span class="ic">' + icon("sparkle") + "</span><b>Nail try-on</b><small>Colours on your hand</small><em>Soon</em></button>" +

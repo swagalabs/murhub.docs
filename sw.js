@@ -1,5 +1,5 @@
 /* Morfana beta — offline cache. Bump VERSION after every change so phones pick it up. */
-var VERSION = "morfana-beta-7";
+var VERSION = "morfana-beta-9";
 var FILES = [
 "./",
 "beta.html",
@@ -7,6 +7,8 @@ var FILES = [
 "manifest.webmanifest",
 "css/beta.css",
 "js/palettes.js",
+"js/cat-icons.js",
+"icons.html",
 "js/marks.js",
 "js/beta-data.js",
 "js/beta.js",

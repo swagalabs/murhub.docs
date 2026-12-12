@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Morfana — иконки категорий</title>
+  <meta name="claude:search" content="Category icon options for the Morfana beauty app: hair, nails, tattoo, piercing, brows and lashes in three styles — line, duotone and coloured tiles — shown large, in chips and on photo tiles. Pick a style and the beta uses it.">
+  <style>
+    @font-face { font-family: "Nunito"; src: url("fonts/nunito-800.woff2") format("woff2"); font-weight: 800; }
+    @font-face { font-family: "Nunito Sans"; src: url("fonts/nunito-sans-600.woff2") format("woff2"); font-weight: 600; }
+    @font-face { font-family: "Nunito Sans"; src: url("fonts/nunito-sans-400.woff2") format("woff2"); font-weight: 400; }
+    :root { --p: #ff6a4d; --pd: #c4513a; --s: #1e4b5f; --bg: #fff9f6; --card: #fff; --text: #2b2321; --muted: #85736e; --line: rgba(40,20,10,.08); }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Nunito Sans", system-ui, sans-serif; }
+    header { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 20px; background: var(--bg); border-bottom: 1px solid var(--line); }
+    h1 { font: 800 20px Nunito, system-ui, sans-serif; margin: 0; }
+    header a { margin-left: auto; color: var(--text); font-weight: 600; font-size: 14px; }
+    .lede { max-width: 760px; margin: 16px 20px 0; color: var(--muted); font-size: 14px; }
+    main { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; padding: 18px 20px 60px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 26px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+    .card.on { outline: 3px solid var(--p); }
+    h2 { font: 800 19px Nunito, system-ui, sans-serif; margin: 0; }
+    .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+    .big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .big span { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px; border-radius: 18px; background: var(--bg); font-size: 12.5px; font-weight: 600; color: var(--text); }
+    .big span svg { color: var(--text); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 12px 7px 9px; font-weight: 600; font-size: 13px; }
+    .chip.on { background: var(--p); border-color: var(--p); color: #fff; }
+    .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tiles div { position: relative; height: 92px; border-radius: 16px; overflow: hidden; }
+    .tiles img { width: 100%; height: 100%; object-fit: cover; }
+    .tiles b { position: absolute; left: 8px; bottom: 7px; display: flex; align-items: center; gap: 6px; color: #fff; font: 800 13px Nunito, sans-serif; text-shadow: 0 1px 6px rgba(0,0,0,.5); }
+    .tiles div::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgba(0,0,0,.55)); }
+    .tiles b { z-index: 2; }
+    .glass { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: rgba(0,0,0,.35); color: #fff; backdrop-filter: blur(6px); }
+    .pick { align-self: flex-start; border: 0; border-radius: 16px; padding: 11px 18px; font: 800 14px Nunito, sans-serif; color: #fff; background: var(--p); box-shadow: 0 4px 0 var(--pd); cursor: pointer; }
+    .card.on .pick { background: var(--s); box-shadow: 0 4px 0 #12303d; }
+  </style>
+</head>
+<body>
+  <header><h1>Иконки категорий</h1><a href="beta.html">Открыть бету →</a></header>
+  <p class="lede">Три стиля одних и тех же иконок: волосы, ногти, тату, пирсинг, брови, ресницы. Каждый показан крупно, в чипах (поиск, «Book something», карта) и на фото-плитках категорий. Нажми «Выбрать» — бета подхватит стиль.</p>
+  <main id="grid"></main>
+  <script src="js/cat-icons.js"></script>
+  <script>
+    (function () {
+      var STY = [["line", "Линия", "Тонкий контур, как остальные иконки приложения. Спокойно и аккуратно."],
+                 ["duo", "Двухтон", "Контур и мягкая заливка. Чуть теплее и заметнее, хорошо читается на светлом и тёмном."],
+                 ["tile", "Плитки", "Белый знак на цветной плитке у каждой категории, как в Duolingo или Apple Fitness. Самый яркий вариант."]];
+      var CATS = MF_CATICON.cats, PH = { Hair: "media/hair-waves.jpg", Nails: "media/nails-red.jpg", Tattoo: "media/tattoo-flower.jpg" };
+      function get() { try { return localStorage.getItem("morfana-icons") || "line"; } catch (e) { return "line"; } }
+      function draw() {
+        var cur = get();
+        document.getElementById("grid").innerHTML = STY.map(function (st) {
+          return '<section class="card' + (cur === st[0] ? " on" : "") + '"><div><h2>' + st[1] + "</h2><p>" + st[2] + "</p></div>" +
+            '<div class="big">' + CATS.map(function (c) { return "<span>" + MF_CATICON(c, 40, st[0]) + c + "</span>"; }).join("") + "</div>" +
+            '<div class="chips">' + CATS.slice(0, 4).map(function (c, i) { return '<span class="chip' + (i === 0 ? " on" : "") + '">' + MF_CATICON(c, 18, st[0]) + c + "</span>"; }).join("") + "</div>" +
+            '<div class="tiles">' + ["Hair", "Nails", "Tattoo"].map(function (c) { return '<div><img src="' + PH[c] + '" alt=""><b>' + (st[0] === "tile" ? "" : '<i class="glass">') + MF_CATICON(c, st[0] === "tile" ? 20 : 16, st[0]) + (st[0] === "tile" ? "" : "</i>") + c + "</b></div>"; }).join("") + "</div>" +
+            '<button class="pick" data-st="' + st[0] + '">' + (cur === st[0] ? "Выбран" : "Выбрать") + "</button></section>";
+        }).join("");
+      }
+      document.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-st]"); if (!b) return;
+        try { localStorage.setItem("morfana-icons", b.dataset.st); } catch (x) {}
+        draw();
+      });
+      draw();
+    })();
+  </script>
+</body>
+</html>

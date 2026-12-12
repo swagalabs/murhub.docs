@@ -155,6 +155,31 @@
   var seen = {};
   mixed.forEach(function (p) { if (!seen[p.id]) { seen[p.id] = 1; MF.POSTS.push(p); } });
 
+  /* ---------- text posts: tips, questions, free slots, updates (no photos — shown everywhere) ---------- */
+  var TEXTS = [
+    ["kotryna", "Nails", "Question", "Who does the best ear stack in Vilnius? Want 3 new piercings for my birthday 🎂", 18, "Piercing"],
+    ["needle", "Piercing", "Aftercare tip", "Saline spray twice a day and don’t twist the jewellery. A helix heals in 6–9 months 🌿", 7],
+    ["barberclub", "Hair", "Free slots", "Walk-ins today until 20:00 — fades and beard trims ✂️", 4],
+    ["greta", "Tattoo", "Question", "First tattoo — fine line or minimal? Something small on the wrist", 23],
+    ["inkhaus", "Tattoo", "Flash day", "Flash day on Saturday — 12 designs, €80 each, first come first served 🖤", 31],
+    ["laura", "Hair", "Tip", "Growing out a bob? Trim every 6–8 weeks and it never looks awkward.", 9],
+    ["emilija", "Hair", "Review", "Laura cut my hair yesterday — finally a bob that works with my cowlick 😍", 6],
+    ["sofia", "Nails", "Free slots", "Cancelled slot tomorrow at 12:00 — gel manicure, 10% off 💅", 3],
+    ["ruta", "Piercing", "Question", "Does a septum hurt more than a nose piercing? Be honest 😅", 27],
+    ["blondeema", "Hair", "Tip", "Going blonde from dark? Plan 2–3 sessions — your hair will thank you.", 12],
+    ["ugne", "Tattoo", "Update", "Books are open for January! Fine-line and small botanical pieces only.", 15],
+    ["paulius", "Hair", "Question", "Looking for a barber who does a clean taper near Naujamiestis. Recommendations?", 11],
+    ["piercelab", "Piercing", "Update", "New titanium ends in stock — gold-coloured and nickel-free ✨", 5],
+    ["curlroom", "Hair", "Tip", "Curly hair: never brush it dry. Detangle in the shower with conditioner.", 14],
+    ["irezumi", "Tattoo", "Update", "Consultations for Japanese sleeves every Monday. Bring your references.", 8],
+    ["fadefactory", "Hair", "Update", "New chair, same fades. Booking is open in the app 💈", 2]
+  ];
+  TEXTS.forEach(function (t, i) {
+    var cat = t[5] || t[1];
+    var tp = { id: "t" + (200 + i), type: "text", by: t[0], cat: cat, color: i % 2 ? "p" : "s", kind: t[2], text: t[3], replies: t[4] };
+    MF.POSTS.splice(Math.min(MF.POSTS.length, 2 + i * 6), 0, tp);
+  });
+
   /* ---------- categories and styles ---------- */
   MF.CATEGORIES.forEach(function (c) {
     if (c.key === "Piercing") { c.soon = false; c.img = U("1723986071829-42d53407ae38", 400); c.styles = ["Ear stack", "Helix", "Lobe", "Nose", "Septum", "Lip"]; }

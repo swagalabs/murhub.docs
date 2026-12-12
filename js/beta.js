@@ -103,8 +103,21 @@
     }
     return io;
   }
+  function layoutMasonry(scope) {
+    var list = scope.matches && scope.matches(".masonry") ? [scope] : Array.prototype.slice.call(scope.querySelectorAll(".masonry"));
+    list.forEach(function (m) {
+      if (m.dataset.laid) return; m.dataset.laid = "1";
+      var cols = [document.createElement("div"), document.createElement("div")], h = [0, 0];
+      cols.forEach(function (c) { c.className = "mcol"; });
+      Array.prototype.slice.call(m.children).forEach(function (card) {
+        var k = h[0] <= h[1] ? 0 : 1; cols[k].appendChild(card); h[k] += parseFloat(card.dataset.h || "1");
+      });
+      m.appendChild(cols[0]); m.appendChild(cols[1]);
+    });
+  }
   function lazyScan(scope) {
     if (!scope || !scope.querySelectorAll) return;
+    layoutMasonry(scope);
     var list = scope.matches && scope.matches("img[data-src]") ? [scope] : Array.prototype.slice.call(scope.querySelectorAll("img[data-src]"));
     list.forEach(function (im) {
       if (window.MF_REMOTE_FAIL && im.dataset.remote) { var card = im.closest(".post"); if (card) card.remove(); return; }
@@ -329,8 +342,8 @@
         '<p class="sub">Pick a few. We’ll fill your feed with work from Vilnius masters.</p>' +
         '<div class="tiles">' + MF.CATEGORIES.map(function (c, i) {
           var on = S.cats.indexOf(c.key) >= 0;
-          return '<button class="tile' + (on ? " on" : "") + '" data-cat="' + c.key + '" style="animation-delay:' + (i * 50) + 'ms">' +
-            '<img src="' + c.img + '" alt="">' + (c.soon ? '<span class="soon">Soon</span>' : "") +
+          return '<button class="tile iconly' + (on ? " on" : "") + '" data-cat="' + c.key + '" style="animation-delay:' + (i * 50) + 'ms">' +
+            '<span class="tbig">' + (window.MF_CATICON ? MF_CATICON(c.key, 46, "line") : "") + "</span>" + (c.soon ? '<span class="soon">Soon</span>' : "") +
             (c.key === "Tattoo" && minor ? "<small>Look now · book at 18</small>" : "") +
             "<b>" + c.key + '</b><span class="tick">' + icon("check", ' stroke-width="3"') + "</span></button>";
         }).join("") + '</div><div style="height:16px"></div></div>' +
@@ -371,8 +384,13 @@
 
   /* ---------- screens: app ---------- */
   function ratio(id) { var r = ["3/4", "4/5", "2/3", "1/1", "3/4", "5/7"], n = 0; for (var k = 0; k < id.length; k++) n += id.charCodeAt(k); return r[n % r.length]; }
+  function estH(p) {
+    if (p.type === "text") return 0.62 + String(p.text || "").length * 0.0062 + 0.18;
+    if (p.type === "ba") return 0.83 + 0.18;
+    var r = ratio(p.id).split("/"); return (+r[1]) / (+r[0]) + 0.18;
+  }
   function postCard(p, i) {
-    var by = P[p.by], delay = ' style="animation-delay:' + Math.min(i * 45, 500) + 'ms"';
+    var by = P[p.by], delay = ' data-h="' + estH(p).toFixed(3) + '" style="animation-delay:' + Math.min(i * 45, 500) + 'ms"';
     var avClass = "av" + (by.kind === "salon" ? " salon" : "");
     var meta = '<div class="meta"' + (p.by !== "me" ? ' data-profile="' + p.by + '"' : "") + '><img class="' + avClass + '" src="' + by.av + '" alt=""><b' + (by.anon ? ' class="handle"' : "") + ">" + esc(by.name) + "</b>" +
       (p.likes ? '<button class="like' + (S.liked[p.id] ? " on" : "") + '" data-like="' + p.id + '">' + icon("heart") + "<span>" + (p.likes + (S.liked[p.id] ? 1 : 0)) + "</span></button>" : "") + "</div>";
@@ -386,7 +404,7 @@
     if (p.type === "ba") {
       media = '<div class="ba"><img src="' + p.before + '" alt=""><img src="' + p.after + '" alt=""></div>' +
         '<span class="ba-lbl" style="left:8px">Before</span><span class="ba-lbl" style="left:calc(50% + 6px)">After</span>';
-    } else media = p.remote ? '<img data-src="' + p.img + '" data-remote="1" alt="" style="aspect-ratio:' + ratio(p.id) + '">' : '<img src="' + p.img + '" alt="">';
+    } else media = p.remote ? '<img data-src="' + p.img + '" data-remote="1" alt="" style="aspect-ratio:' + ratio(p.id) + '">' : '<img src="' + p.img + '" alt="" style="aspect-ratio:' + ratio(p.id) + '">';
     var tag = p.type === "want" ? '<span class="tag want">' + icon("sparkle") + "Want this</span>" :
       p.type === "result" ? '<span class="tag">' + icon("star") + "My result</span>" : "";
     var price = p.price && p.type !== "ba" ? '<span class="price">' + p.price + "</span>" : "";
@@ -563,7 +581,7 @@
         (by.kind === "client" ? "Client" : esc(by.cat) + " · " + esc(by.area)) + (by.online ? ' · <em class="on">online</em>' : "") + "</span></div>" +
         (by.kind !== "client" ? '<button class="pill ghost" data-act="follow">Follow</button>' : "") + "</div>" +
         (p.title ? "<h2>" + esc(p.title) + "</h2>" : "") +
-        '<div class="chips tight">' + tagLine + '<span class="chip sm">' + p.cat + "</span>" + (p.style ? '<span class="chip sm">' + p.style + "</span>" : "") +
+        '<div class="chips tight">' + tagLine + '<span class="chip sm withic">' + (window.MF_CATICON ? MF_CATICON(p.cat, 16) : "") + p.cat + "</span>" + (p.style ? '<span class="chip sm">' + p.style + "</span>" : "") +
         (p.price ? '<span class="chip sm price-chip">' + p.price + "</span>" : "") + "</div>" +
         '<div class="stats"><button data-like="' + p.id + '" class="like' + (S.liked[p.id] ? " on" : "") + '">' + icon("heart") + "<span>" + ((p.likes || 0) + (S.liked[p.id] ? 1 : 0)) + "</span></button>" +
         '<button data-act="comment">' + icon("chat") + "<span>" + (p.replies || 3) + "</span></button>" +
@@ -929,7 +947,7 @@
     mount: function (el) {
       function row(label, key, opts) {
         return '<h3 class="lbl">' + label + '</h3><div class="chips">' + opts.map(function (o) {
-          return '<button class="chip sm' + (S.find[key] === o ? " on" : "") + '" data-f="' + key + '" data-v="' + o + '">' + o + "</button>";
+          return '<button class="chip sm' + (key === "cat" ? " withic" : "") + (S.find[key] === o ? " on" : "") + '" data-f="' + key + '" data-v="' + o + '">' + (key === "cat" && window.MF_CATICON ? MF_CATICON(o, 18) : "") + o + "</button>";
         }).join("") + "</div>";
       }
       function render() {

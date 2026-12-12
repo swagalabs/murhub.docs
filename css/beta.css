@@ -180,7 +180,7 @@ p.sub { margin: 0 0 20px; color: var(--muted); font-size: 15.5px; line-height: 1
 }
 .tile .tick svg { width: 18px; height: 18px; opacity: 0; }
 .tile.on { outline: 3px solid var(--p); outline-offset: -3px; }
-.tile.on .tick { background: var(--p); border-color: var(--p); transform: scale(1.1); }
+.tile.on .tick { background: var(--p); border-color: var(--p); transform: scale(1.09); }
 .tile.on .tick svg { opacity: 1; }
 .tile.on img { transform: scale(1.06); }
 .tile .soon { position: absolute; top: 12px; left: 12px; z-index: 3; background: rgba(255,255,255,.9); color: #222; font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 999px; }
@@ -220,10 +220,11 @@ p.sub { margin: 0 0 20px; color: var(--muted); font-size: 15.5px; line-height: 1
 .tabbar .badge { position: absolute; top: -2px; right: 14px; min-width: 17px; height: 17px; border-radius: 9px; background: var(--p); color: #fff; font-size: 10.5px; line-height: 17px; padding: 0 4px; }
 
 /* ---------- feed ---------- */
-.masonry { column-count: 2; column-gap: 10px; padding: 0 10px 110px; }
+.masonry { display: flex; align-items: flex-start; gap: 10px; padding: 0 10px 110px; }
+.mcol { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
 .post { break-inside: avoid; margin-bottom: 14px; animation: rise .45s both; }
 .post .media { position: relative; border-radius: 20px; overflow: hidden; background: var(--card); cursor: pointer; }
-.post .media img { width: 100%; display: block; transition: transform .3s; }
+.post .media img { width: 100%; display: block; object-fit: cover; background: var(--card); transition: transform .3s; }
 .post .media:active img { transform: scale(.98); }
 .post .meta { display: flex; align-items: center; gap: 7px; padding: 8px 4px 0; }
 .av { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; background: var(--line); }
@@ -944,3 +945,52 @@ b.handle::first-letter, .handle::first-letter { color: var(--p); }
 .map-cats { position: absolute; left: 0; right: 60px; top: 12px; z-index: 4; display: flex; gap: 6px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; }
 .map-cats .fchip { box-shadow: 0 3px 10px rgba(0,0,0,.12); background: var(--bg); }
 .map-cats .fchip.on { background: var(--text); }
+.textpost q { overflow-wrap: anywhere; hyphens: auto; }
+.me-card .editp { align-self: flex-start; margin-top: 6px; display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px; font-size: 13px; box-shadow: 0 2px 0 var(--line2); }
+.me-card .editp svg { width: 15px; height: 15px; }
+.me-card + .lbl { margin-top: 14px; }
+
+/* onboarding: animated selection */
+.choice { position: relative; }
+.choice.on { animation: pick .42s cubic-bezier(.2,.9,.3,1.35); }
+.choice.on .ic svg { animation: iconHop .5s cubic-bezier(.2,.9,.3,1.4); }
+.choice::after { content: "✓"; position: absolute; right: 16px; top: 50%; width: 26px; height: 26px; margin-top: -13px; border-radius: 50%; background: var(--p); color: #fff;
+  font: 900 15px/26px Nunito, sans-serif; text-align: center; transform: scale(0); transition: transform .3s cubic-bezier(.2,.9,.3,1.5); }
+.choice.on::after { transform: scale(1); }
+.choice.slim::after { width: 22px; height: 22px; margin-top: -11px; line-height: 22px; font-size: 13px; }
+.choice.big::after, #sheetx .choice::after { display: none; }
+.sheet .choice::after { display: none; }
+@keyframes pick { 0% { transform: scale(1); } 35% { transform: scale(.96); } 70% { transform: scale(1.0225); } 100% { transform: scale(1); } }
+@keyframes iconHop { 0% { transform: none; } 40% { transform: translateY(-3.6px) rotate(-7deg) scale(1.135); } 100% { transform: none; } }
+.tile.on { animation: pick .42s cubic-bezier(.2,.9,.3,1.35); }
+.tile.on .tick { animation: tickPop .45s cubic-bezier(.2,.9,.3,1.6); }
+@keyframes tickPop { 0% { transform: scale(.37) rotate(-27deg); } 100% { transform: scale(1.09); } }
+.tile b { transition: transform .3s; } .tile.on b { transform: translateY(-2px); }
+.chip.on { animation: chipPop .32s cubic-bezier(.2,.9,.3,1.5); }
+@keyframes chipPop { 0% { transform: scale(.91); } 60% { transform: scale(1.063); } 100% { transform: scale(1); } }
+.screen .choice { padding-right: 50px; }
+/* category icons */
+.caticon { flex: none; display: inline-block; vertical-align: -3px; }
+.chip.withic { display: inline-flex; align-items: center; gap: 6px; }
+.chip.withic.sm { padding-left: 9px; }
+.fchip .caticon { margin-right: -1px; }
+.tile b { display: flex; align-items: center; gap: 7px; }
+.catglass { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; background: rgba(0,0,0,.32); color: #fff; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-style: normal; }
+.catglass .caticon.tile { width: 26px; height: 26px; }
+.catglass:has(.tile) { background: none; backdrop-filter: none; }
+.catcard .catic { position: absolute; left: 10px; top: 10px; z-index: 2; }
+.catcard .catic .catglass { width: 32px; height: 32px; border-radius: 11px; }
+.catcard .catic .caticon.tile { width: 32px; height: 32px; }
+.catcard .soon { top: auto; bottom: 36px; }
+
+/* onboarding categories: line icons only, no photos */
+.tile.iconly { height: 128px; background: var(--card); border: 2px solid var(--line); box-shadow: 0 4px 0 var(--line); display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 16px; transition: border-color .2s, background .2s, box-shadow .2s, transform .12s; }
+.tile.iconly::after { display: none; }
+.tile.iconly .tbig { color: var(--text); transition: color .2s, transform .3s; }
+.tile.iconly b { position: static; color: var(--text); font-size: 18px; }
+.tile.iconly small { position: absolute; left: 16px; bottom: 40px; color: var(--muted); font-size: 11px; }
+.tile.iconly .tick { border-color: var(--line2); background: transparent; }
+.tile.iconly .soon { top: 14px; left: auto; right: 48px; background: var(--soft); color: var(--p); }
+.tile.iconly.on { outline: 0; border-color: var(--p); background: var(--soft); box-shadow: 0 4px 0 var(--p); }
+.tile.iconly.on .tbig { color: var(--p); transform: translateY(-2px); }
+.tile.iconly.on .tick { background: var(--p); border-color: var(--p); }
