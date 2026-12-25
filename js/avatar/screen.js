@@ -127,6 +127,7 @@ export async function mount(el, A, MF, wish) {
     if (busy) return; if (tattoos.items.length >= LIMITS.count) return A.toast("That's " + LIMITS.count + " tattoos. Remove one to add another.", "x"); busy = true;
     try {
       const ink = await paint(source, false); if (!ink) return A.toast("This picture looks empty. Try another one.", "x");
+      if (place < 0 && engine.goal.h > 1.1) { place = 0; engine.setView(PLACES[0][1]); }      // from far away the middle is the underwear, start with the arm
       engine.settle(); let at = null; let limb = null;
       const apart = (p) => { const a = tattoos.point({ at: p }); return tattoos.items.every((t) => Math.hypot(...tattoos.point(t).map((x, k) => x - a[k])) * engine.scale > (long(t) + size) * .45); };
       for (const [u, v] of SPOTS) { const p = tattoos.pickAt(u, v); if (!p) continue; if (!at) { at = p; limb = part(p).bone; } if (part(p).bone === limb && apart(p)) { at = p; break; } }      // the middle, or the nearest free spot on the same part of the body
