@@ -1,0 +1,95 @@
+/* Morfana beta — Tattoo try-on. Colours come from the same variables as beta.css. */
+.screen[data-screen=tryon] { background: linear-gradient(var(--bg), var(--soft)); }
+.av-stage { position: relative; flex: 1; min-height: 0; }
+.av-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; opacity: 0; transition: opacity .5s; }
+.av-stage canvas:active { cursor: grabbing; }
+.av-stage canvas:focus-visible { box-shadow: inset 0 0 0 3px var(--p); border-radius: 0 0 26px 26px; }
+.av-stage.ready canvas { opacity: 1; }
+.av-stage .topbar { position: absolute; top: 0; left: 0; right: 0; pointer-events: none; }
+.av-stage .topbar button { pointer-events: auto; }
+.av-stage .tb-title { transition: opacity .25s; }
+.av-stage.begun .tb-title { opacity: 0; }
+.av-side .iconbtn.on { background: var(--text); color: var(--bg); }
+.av-load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--muted); font-weight: 700; font-size: 14px; transition: opacity .3s; }
+.av-load .blob { width: 84px; height: 84px; border-radius: 28px; background: var(--card); color: var(--p); display: grid; place-items: center; animation: avPulse 1.4s ease-in-out infinite; }
+.av-load .blob svg { width: 38px; height: 38px; }
+.av-load p { margin: 0; }
+.av-stage.ready .av-load { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+@keyframes avPulse { 50% { transform: scale(1.07); } }
+.av-side { position: absolute; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 10px; opacity: 0; transition: opacity .3s; }
+.av-stage.ready .av-side { opacity: 1; }
+.av-side .iconbtn[disabled] { opacity: .4; pointer-events: none; }
+
+.av-panel { position: relative; z-index: 2; flex: none; display: flex; flex-direction: column; background: var(--card); border-radius: 28px 28px 0 0; box-shadow: 0 -10px 30px rgba(40,20,10,.08); padding-bottom: var(--sb); }
+.av-grab { display: grid; place-items: center; width: 100%; height: 24px; border: 0; background: none; padding: 0; }
+.av-grab i { width: 40px; height: 5px; border-radius: 5px; background: var(--line2); }
+.av-tabs { gap: 4px; padding: 0 14px; flex: none; scroll-snap-type: none; }
+.av-tabs button { flex: none; border: 0; background: none; min-height: 40px; padding: 0 13px; border-radius: 999px; font-family: Nunito, system-ui; font-weight: 800; font-size: 14.5px; color: var(--muted); transition: background .15s, color .15s; }
+.av-tabs button.on { background: var(--text); color: var(--bg); }
+.av-body { height: 222px; overflow-y: auto; overflow-x: hidden; padding: 12px 20px 14px; scrollbar-width: none; overscroll-behavior: contain; }
+.av-body::-webkit-scrollbar { display: none; }
+.av-panel.min .av-body { display: none; }
+.av-panel.first .av-tabs, .av-panel.first .av-grab { display: none; }
+.av-panel.first .av-body { height: auto; padding-top: 20px; }
+.av-panel:empty, .av-body:empty { min-height: 60px; }
+
+.av-cap { margin: 14px 0 8px; font-weight: 800; font-size: 14px; }
+.av-cap:first-child { margin-top: 0; }
+.av-body .hscroll { margin: 0 -20px; padding: 3px 20px; scroll-snap-type: none; }
+.av-chips { display: flex; gap: 8px; margin-bottom: 6px; }
+.av-chips .chip { flex: none; min-height: 38px; }
+.av-chips .chip.on { box-shadow: none; }
+.av-dots { gap: 10px; }
+.av-dot { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--c); box-shadow: inset 0 0 0 1.5px rgba(128,110,100,.28); transition: transform .12s; }
+.av-dot.on { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--p); transform: scale(.86); }
+.av-dot.none { background: none; color: var(--muted); display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--line2); }
+.av-dot.none.on { box-shadow: inset 0 0 0 1.5px var(--line2), 0 0 0 3px var(--card), 0 0 0 6px var(--p); }
+.av-dot.none svg { width: 17px; height: 17px; }
+
+.av-row { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; font-size: 14.5px; }
+.av-row > span { flex: none; width: 94px; }
+.av-row output { flex: none; width: 48px; text-align: right; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.av-row input { flex: 1; min-width: 0; height: 44px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.av-row input::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--line2) var(--a), var(--p) var(--a) var(--b), var(--line2) var(--b)); }
+.av-row input::-moz-range-track { height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--line2) var(--a), var(--p) var(--a) var(--b), var(--line2) var(--b)); }
+.av-row input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; background: #fff; border: 3px solid var(--p); box-shadow: 0 2px 5px rgba(40,20,10,.22); }
+.av-row input::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 3px solid var(--p); box-shadow: 0 2px 5px rgba(40,20,10,.22); }
+.av-row input:focus-visible, .av-panel button:focus-visible, .av-side button:focus-visible { outline: 3px solid var(--p); outline-offset: 2px; border-radius: 14px; }
+.av-flag { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 4px 0; border: 0; background: none; text-align: left; }
+.av-flag span { flex: 1; }
+.av-flag b { display: block; font-weight: 600; font-size: 14.5px; }
+.av-flag small { display: block; font-size: 12.5px; color: var(--muted); }
+.av-hint { margin: 10px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.av-reset { display: block; margin: 6px 0 0; padding: 10px 0; border: 0; background: none; font-weight: 700; font-size: 14px; color: var(--p); }
+
+.av-flash { gap: 10px; }
+.av-flash button, .av-flash .add { position: relative; flex: none; width: 84px; height: 84px; padding: 8px; border-radius: 20px; border: 1.5px solid var(--line); background: #fbf6f2; display: grid; place-items: center; cursor: pointer; transition: transform .12s; }
+.av-flash button:active { transform: scale(.94); }
+.av-flash canvas { width: 100%; height: 100%; }
+.av-flash .add { align-content: center; gap: 3px; background: var(--soft); border: 1.5px dashed var(--p); color: var(--p); }
+.av-flash .add svg { width: 26px; height: 26px; }
+.av-flash .add small { font-weight: 800; font-size: 12.5px; }
+.av-body .av-book { margin-top: 14px; padding: 13px 18px; font-size: 16px; }
+.av-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.av-tools b { flex: 1; font-family: Nunito, system-ui; font-weight: 800; font-size: 17px; }
+.av-tools button { width: 42px; height: 42px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); display: grid; place-items: center; }
+.av-tools button svg { width: 20px; height: 20px; }
+.av-tools button.ok { background: var(--p); border-color: var(--p); color: #fff; }
+.av-hair button { flex: none; width: 76px; padding: 0; border: 0; background: none; text-align: center; }
+.av-hair img { display: block; width: 68px; height: 68px; margin: 0 auto 4px; border-radius: 20px; background: var(--soft); border: 2.5px solid transparent; object-fit: cover; }
+.av-hair button.on img { border-color: var(--p); }
+.av-hair small { display: block; font-size: 11.5px; line-height: 1.2; font-weight: 700; color: var(--muted); }
+.av-hair button.on small { color: var(--text); }
+.av-start h2 { margin: 0 0 4px; font-weight: 800; font-size: 22px; letter-spacing: -.3px; }
+.av-start p { margin: 0 0 14px; font-size: 14.5px; color: var(--muted); }
+.av-people { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 8px; }
+.av-people button { padding: 0 0 10px; border-radius: 20px; border: 2px solid var(--line); background: var(--bg); overflow: hidden; transition: border-color .15s; }
+.av-people button:hover, .av-people button:active { border-color: var(--p); }
+.av-people img { display: block; width: 100%; height: 120px; object-fit: cover; object-position: 50% 0; background: var(--soft); }
+.av-people b { display: block; padding-top: 8px; font-family: Nunito, system-ui; font-weight: 800; font-size: 15px; }
+.av-shot { display: block; width: 62%; margin: 0 auto; border-radius: 22px; }
+/* the sheet has 20px sides, let the row reach them */
+.av-more { margin: 0 -20px; padding: 3px 20px; scroll-snap-type: none; }
+a.btn { text-decoration: none; }
+@media (max-height: 700px) and (max-width: 440px) { .av-body { height: 190px; } }
+@media (prefers-reduced-motion: reduce) { .av-load .blob { animation: none; } .av-stage canvas { transition: none; } }

@@ -448,7 +448,7 @@
         '<span class="pst"><b>' + S.myPosts.length + "</b> posts · <b>" + Object.keys(S.following).length + "</b> following</span></span>" +
         '<button class="pill ghost editp" data-act="toast" data-msg="Edit profile: photo, name, bio">' + icon("edit") + "Edit</button></div>" +
         '<h3 class="lbl">Tools</h3><div class="tools hscroll">' +
-        '<button class="toolcard" data-go="tryon"><span class="ic">' + icon("brush") + "</span><b>Tattoo try-on</b><small>See a design on your skin</small><em>18+</em></button>" +
+        '<button class="toolcard" data-go="tryon"><span class="ic">' + icon("brush") + "</span><b>Tattoo try-on</b><small>On your own 3D avatar</small><em>18+</em></button>" +
         '<button class="toolcard soon" data-act="toast" data-msg="Nail try-on is planned after the MVP"><span class="ic">' + icon("sparkle") + "</span><b>Nail try-on</b><small>Colours on your hand</small><em>Soon</em></button>" +
         '<button class="toolcard soon" data-act="toast" data-msg="Piercing try-on is planned after the MVP"><span class="ic">' + icon("star") + "</span><b>Piercing try-on</b><small>Pick type and spot</small><em>Soon</em></button></div>" +
         '<button class="switch-card" data-act="toast" data-msg="Master mode comes in the next build">' + icon("brush") + "<span><b>Are you a master?</b>Switch to a master account — same login</span>" + icon("next") + "</button>" +
@@ -470,27 +470,7 @@
     }
   };
 
-  /* ---------- tattoo try-on (beta: photo upload only) ---------- */
-  SC.tryon = {
-    html: function () {
-      if (A.age() < 18) return bar("Tattoo try-on") + '<div class="empty"><div class="blob">' + icon("lock") + "</div><h2>Available from 18</h2><p>Tattoo try-on and tattoo booking open when you turn 18. You can still save tattoo work you like.</p></div>";
-      return bar("Tattoo try-on") + '<div class="scroll pad"><p class="sub">Upload a clear photo of the spot — arm, shoulder, ankle. Good light, no filters.</p>' +
-        '<label class="upload" id="up">' + icon("camera") + "<b>Upload a photo</b><small>JPG or PNG · stays private to you</small>" +
-        '<input type="file" accept="image/*" hidden></label><div id="upres"></div>' +
-        '<div class="note" style="margin-top:14px">' + icon("sparkle") + "<span>In this beta we only collect the photo. Placing a design on your skin with AI is being built by the team and will appear here.</span></div></div>";
-    },
-    mount: function (el) {
-      var f = $("input[type=file]", el);
-      if (!f) return;
-      f.addEventListener("change", function () {
-        if (!this.files[0]) return;
-        var url = URL.createObjectURL(this.files[0]);
-        $("#up", el).outerHTML = '<div class="upimg"><img src="' + url + '" alt=""><span class="scan"></span></div>';
-        $("#upres", el).innerHTML = '<div class="sumcard" style="margin-top:12px"><div><span class="small">Status</span><b>Photo saved ✓ — we’ll notify you when try-on is ready</b></div></div>' +
-          '<div style="height:12px"></div><button class="btn ghost" data-act="back">Done</button>';
-      });
-    }
-  };
+  /* tattoo try-on lives in js/beta-tryon.js */
 
   /* ======================= SETTINGS ======================= */
   function toggle(key, label, sub) {

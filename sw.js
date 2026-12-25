@@ -1,5 +1,5 @@
 /* Morfana beta — offline cache. Bump VERSION after every change so phones pick it up. */
-var VERSION = "morfana-beta-11";
+var VERSION = "morfana-beta-12";
 var FILES = [
 "./",
 "beta.html",
@@ -15,6 +15,38 @@ var FILES = [
 "js/beta-client.js",
 "js/beta-master.js",
 "js/beta-more.js",
+"css/beta-tryon.css",
+"js/beta-tryon.js",
+"js/vendor/three.min.js",
+"js/avatar/catalog.js",
+"js/avatar/engine.js",
+"js/avatar/flash.js",
+"js/avatar/hair.js",
+"js/avatar/materials.js",
+"js/avatar/model.js",
+"js/avatar/screen.js",
+"js/avatar/store.js",
+"js/avatar/tattoo.js",
+"avatar/avatar.json",
+"avatar/avatar.bin",
+"avatar/look/afro.webp",
+"avatar/look/bald.webp",
+"avatar/look/bob.webp",
+"avatar/look/bun_high.webp",
+"avatar/look/bun_low.webp",
+"avatar/look/buzz.webp",
+"avatar/look/crop.webp",
+"avatar/look/curls_long.webp",
+"avatar/look/female.webp",
+"avatar/look/lob.webp",
+"avatar/look/long_straight.webp",
+"avatar/look/long_waves.webp",
+"avatar/look/male.webp",
+"avatar/look/neutral.webp",
+"avatar/look/pixie.webp",
+"avatar/look/ponytail.webp",
+"avatar/look/side_part.webp",
+"avatar/look/slick.webp",
 "fonts/nunito-700.woff2",
 "fonts/nunito-800.woff2",
 "fonts/nunito-sans-400.woff2",
@@ -61,12 +93,13 @@ self.addEventListener("activate", function (e) {
     return Promise.all(keys.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
-/* network first for pages and scripts (fresh after a push), cache first for images and fonts */
+/* network first for pages, scripts and the avatar model (fresh after a push), cache first for images and fonts.
+   Hairstyles are not in FILES (8 MB together): each one is kept for offline use once it has been worn. */
 self.addEventListener("fetch", function (e) {
   if (e.request.method !== "GET") return;
   var url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
-  var fresh = /\.(html|js|css|webmanifest)$/.test(url.pathname) || url.pathname.endsWith("/");
+  var fresh = /\.(html|js|css|webmanifest|json|bin)$/.test(url.pathname) || url.pathname.endsWith("/");
   if (fresh) {
     /* always revalidate pages, scripts and styles, so a new push shows up on the next launch */
     e.respondWith(fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" }).then(function (r) {
