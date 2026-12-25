@@ -8,7 +8,7 @@ The try-on screen of the Morfana beta shows a live 3D figure. People choose a bo
 python3 -m http.server 8000
 ```
 
-Run this in the repository folder and open <http://localhost:8000/beta.html>. In the top bar, pick **Tattoo try-on** in the list of screens. Opening `beta.html` as a file doesn't work, because browsers don't load modules and model files that way.
+Run this in the repository folder and open <http://localhost:8000/beta.html>. In the top bar, pick **Tattoo try-on** in the list of screens. The same prototype as an iPhone app is in `ios/`. Opening `beta.html` as a file doesn't work, because browsers don't load modules and model files that way.
 
 ## What is where
 
@@ -50,7 +50,7 @@ Hairstyles and beards refer to points of the model by number, so run `hair.py` a
 
 ## Limits
 
-- The figure is a smooth adult mannequin without intimate details. The screen opens from 18 years.
+- The figure is a smooth adult mannequin without intimate details. A man has nipples, drawn in `materials.js` around a spot that `chest()` in `model.js` finds. The screen opens from 18 years.
 - Tattoos: up to 12 at once, the longer side from 2 to 45 cm.
 - Weight is an estimate from the volume of the figure. Each measurement has a range that depends on the rest of the body; the screen says what it is.
 - Designs that artists upload stay in the browser they were uploaded in. There is no server behind the prototype.

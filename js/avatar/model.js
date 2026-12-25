@@ -86,6 +86,14 @@ export class Body {
     for (const w of this.worn) this.follow(w);
   }
 
+  /** A spot on each side of a man's chest: how far every skin point is from it, the same on both sides, so it moves with the muscle. */
+  chest(x, y) {
+    this.shape({ male: 1 }); const n = this.count, P = this.position, N = this.normal, out = new Float32Array(3 * n); let c = 0, best = 1;
+    for (let v = 0; v < n; v++) { const d = Math.hypot(P[3 * v] - x, P[3 * v + 1] - y); if (P[3 * v + 2] > 0 && N[3 * v + 2] > .3 && d < best) { best = d; c = 3 * v; } }
+    const z = P[c + 2] - ((x - P[c]) * N[c] + (y - P[c + 1]) * N[c + 1]) / N[c + 2]; for (let v = 0; v < 3 * n; v += 3) { out[v] = Math.abs(P[v]) - x; out[v + 1] = P[v + 1] - y; out[v + 2] = P[v + 2] - z; }
+    this.shape({}); return out;
+  }
+
   /** How much longer legs move a point at height y; it fades out over the hips. */
   stretch(y) { const t = Math.max(0, Math.min(1, (y - .72) / .20)); return (this.legs || 0) * (y < .72 ? y : y > .92 ? .82 : .72 + .20 * (t - t * t / 2)); }
 

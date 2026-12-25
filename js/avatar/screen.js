@@ -163,6 +163,7 @@ export async function mount(el, A, MF, wish) {
   }
   const about = (t) => `${t.name}, about ${cm(t)}, ${where(t)}`;
   async function give(src) {
+    const app = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.share; if (app) return app.postMessage(src);      // inside the iPhone app (ios/)
     const f = new File([await (await fetch(src)).blob()], "morfana-tattoo.jpg", { type: "image/jpeg" });
     if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === "AbortError") return; } }
     const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);

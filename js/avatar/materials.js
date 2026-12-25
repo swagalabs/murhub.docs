@@ -48,12 +48,13 @@ export function skinMaterial(info) {
     uEye: { value: new T.Vector4(...info.eye.centre, info.eye.k) }, uMouth: { value: new T.Vector2(info.mouth.y, info.mouth.hw) },
     uNostril: { value: new T.Vector3(.0047, 1.5300, .0838) }, uSkin: { value: lin("#e8b697") }, uWarm: { value: lin("#c9705a") }, uLip: { value: lin("#c4776a") }, uLipA: { value: .55 }, uLipGloss: { value: .35 },
     uBlush: { value: lin("#e0705f") }, uBlushA: { value: .25 }, uShadow: { value: lin("#8a5a4a") }, uShadowA: { value: 0 }, uLiner: { value: 0 }, uFreckles: { value: 0 },
-    uBrow: { value: lin("#3a2418") }, uBrowA: { value: 1 }, uBrowShape: { value: new T.Vector4(0, 0, 1, 1) }, uScalp: { value: 0 }, uBeard: { value: 0 }, uLash: { value: 0 }, uScalpColor: { value: lin("#2a1a12") }
+    uBrow: { value: lin("#3a2418") }, uBrowA: { value: 1 }, uBrowShape: { value: new T.Vector4(0, 0, 1, 1) }, uScalp: { value: 0 }, uBeard: { value: 0 }, uLash: { value: 0 }, uMan: { value: 0 }, uNipple: { value: lin("#c4776a") }, uScalpColor: { value: lin("#2a1a12") }
   };
   const m = new T.MeshPhysicalMaterial({ roughness: .52, sheen: .18, sheenRoughness: .45, sheenColor: lin("#ffd9c4"), specularIntensity: .75 });
   return patch(m, u, {
-    soft: true,
+    soft: true, vertexPars: "attribute vec3 chest; varying vec3 vChest;", vertex: "vChest = chest;",
     pars: FACE + `
+varying vec3 vChest; uniform float uMan; uniform vec3 uNipple; float gChest;
 uniform vec3 uNostril, uSkin, uWarm, uLip, uBlush, uShadow, uBrow, uScalpColor; uniform float uLipA, uLipGloss, uBlushA, uShadowA, uLiner, uFreckles, uBrowA, uScalp, uBeard, uLash; uniform vec4 uBrowShape;
 float gLip, gShadow;
 /* Same outline as chin() in hair.py: x is the beard, y the moustache. */
@@ -95,12 +96,16 @@ if(r.y>1.44){
   if(uScalp>0.){ float line=1.6365-.0525*smoothstep(.022,.078,ax)-.10*smoothstep(.02,-.05,r.z)+.0045*vnoise(r*260.); float sc=smoothstep(line-.004,line+.010,r.y)*smoothstep(1.50,1.52,r.y)*(1.-step(.0785,ax)*step(r.y,1.60));
     c=mix(c,uScalpColor*(.75+.5*vnoise(vec3(r.x*900.,r.y*120.,r.z*300.))),sc*uScalp); }
 }
+gChest=length(vChest*vec3(1.,1.1,1.)); if(uMan>0.&&gChest<.02){ float n=vnoise(r*900.), ring=smoothstep(.0142,.0108,gChest+(n-.5)*.0022), tip=smoothstep(.0036,.0024,gChest);
+  c=mix(c,mix(c*vec3(.86,.68,.64),uNipple*.82,.42),ring*uMan*.86*(.88+.12*n)); c=mix(c,c*vec3(.84,.74,.72),tip*uMan); }
 if(uFreckles>0.){ vec3 g=r*340.; vec3 i=floor(g); float n=h31(i); vec3 o=vec3(h31(i+7.),h31(i+13.),h31(i+29.))*.6+.2; float d=length(fract(g)-o);
   float where=spot(r,vec3(.028,1.548,.072),vec3(.030,.014,.05))+.7*spot(r,vec3(0.,1.553,.09),vec3(.02,.012,.03))+.32*spot(r,vec3(.14,1.38,0.),vec3(.08,.07,.12));
   c=mix(c,c*vec3(.62,.44,.34),uFreckles*smoothstep(.36,.12,d)*step(1.-.55*clamp(where,0.,1.),n)*(1.-gLip)); }
 diffuseColor.rgb=c;`,
     rough: `roughnessFactor=mix(roughnessFactor,.30,.55*spot(vRest,vec3(0.,1.55,.09),vec3(.02,.04,.03))); roughnessFactor=mix(roughnessFactor,mix(.46,.16,uLipGloss),gLip); roughnessFactor+=.10*(vnoise(vRest*700.)-.5);`,
-    normal: `{ float e1=.00035; vec3 q=vRest*2600.; vec3 g=vec3(vnoise(q+vec3(.5,0,0))-vnoise(q-vec3(.5,0,0)),vnoise(q+vec3(0,.5,0))-vnoise(q-vec3(0,.5,0)),vnoise(q+vec3(0,0,.5))-vnoise(q-vec3(0,0,.5)));
+    normal: `{ float h=uMan*(.0021*smoothstep(.0040,.0016,gChest)+.0005*smoothstep(.0145,.0095,gChest)+.00022*vnoise(vRest*1300.)*smoothstep(.0135,.0095,gChest));
+      vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float det=dot(sx,r1), hx=dFdx(h), hy=dFdy(h); if(uMan>0.&&gChest<.016) normal=normalize(abs(det)*normal-sign(det)*(hx*r1+hy*r2)); }
+      { float e1=.00035; vec3 q=vRest*2600.; vec3 g=vec3(vnoise(q+vec3(.5,0,0))-vnoise(q-vec3(.5,0,0)),vnoise(q+vec3(0,.5,0))-vnoise(q-vec3(0,.5,0)),vnoise(q+vec3(0,0,.5))-vnoise(q-vec3(0,0,.5)));
       float fade=smoothstep(.0006,.00015,length(fwidth(vRest))); normal=normalize(normal+(viewMatrix*vec4(g,0.)).xyz*.055*fade*(1.-gLip*.6)); }`
   });
 }

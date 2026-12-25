@@ -41,6 +41,7 @@ export class AvatarEngine {
 
   async load() {
     const body = this.body = await Body.load(this.baseUrl), I = body.info;
+    body.geometry.setAttribute("chest", new T.BufferAttribute(body.chest(.0915, 1.2630), 3));
     this.skin = skinMaterial(I); this.cloth = clothMaterial();
     const root = this.figure = new T.Group(); root.add(body.root); this.scene.add(root);
     this.skinMesh = body.mesh(body.geometry, this.skin); this.skinMesh.castShadow = this.skinMesh.receiveShadow = true; root.add(this.skinMesh);
@@ -58,7 +59,7 @@ export class AvatarEngine {
     if (ch("shape") || ch("height")) this.setShape(L.shape, L.height);
     const tone = CATALOG.skin.find((s) => s.id === L.skin) || CATALOG.skin[3], hair = colorOf("hairColor", L.hairColor), tips = L.hairTips ? colorOf("hairColor", L.hairTips) : hair;
     set(U.uSkin, tone.color); set(U.uWarm, tone.warm); U.uFreckles.value = L.freckles;
-    const man = L.shape.male || 0; U.uLipA.value = L.lips ? .80 : .42 - .24 * man; set(U.uLip, L.lips ? colorOf("lips", L.lips) : tone.lip); if (L.lips) U.uLip.value.multiplyScalar(.72); U.uLipGloss.value = L.gloss ? 1 : .3; U.uBlushA.value = L.blush ? .62 : .16; set(U.uBlush, L.blush ? colorOf("blush", L.blush) : tone.warm);
+    const man = L.shape.male || 0; U.uMan.value = Math.max(0, Math.min(1, (man - .6) / .25)); set(U.uNipple, tone.lip); U.uLipA.value = L.lips ? .80 : .42 - .24 * man; set(U.uLip, L.lips ? colorOf("lips", L.lips) : tone.lip); if (L.lips) U.uLip.value.multiplyScalar(.72); U.uLipGloss.value = L.gloss ? 1 : .3; U.uBlushA.value = L.blush ? .62 : .16; set(U.uBlush, L.blush ? colorOf("blush", L.blush) : tone.warm);
     U.uShadowA.value = L.shadow ? .8 : 0; if (L.shadow) set(U.uShadow, colorOf("shadow", L.shadow)); U.uLiner.value = L.liner ? 1 : 0;
     const brow = CATALOG.brows.find((b) => b.id === L.brows) || CATALOG.brows[0]; U.uBrowShape.value.set(...brow.shape); U.uBrow.value.set(hair).lerp(new T.Color("#1c110b"), .55);
     set(this.hairMat.userData.uniforms.uHair, hair); set(this.hairMat.userData.uniforms.uTips, tips); this.hairMat.userData.uniforms.uMix.value = L.hairTips ? 1 : 0;
