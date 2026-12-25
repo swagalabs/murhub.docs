@@ -1,0 +1,31 @@
+/* Everything a person can choose. Names are what the screen shows. */
+export const CATALOG = {
+  skin: [
+    ["porcelain", "Porcelain", "#f3d3c0", "#d98a78", "#cf8a80", "#eebfb0"], ["ivory", "Ivory", "#efc8ae", "#d58068", "#c87f72", "#ebb8a5"], ["peach", "Peach", "#e9b998", "#cd745a", "#c07265", "#e5ab93"], ["honey", "Honey", "#dea67f", "#c0684c", "#b4665a", "#daa085"],
+    ["olive", "Olive", "#cf9a70", "#ac6044", "#a55f51", "#cf977a"], ["caramel", "Caramel", "#b97f56", "#985034", "#92503f", "#c08a6e"], ["chestnut", "Chestnut", "#96603f", "#7c3f28", "#7a4034", "#aa7460"], ["espresso", "Espresso", "#6f452e", "#5e2f1f", "#5f322b", "#8f6252"], ["ebony", "Ebony", "#4d2f21", "#452318", "#4a2824", "#7a5247"]
+  ].map(([id, name, color, warm, lip, nail]) => ({ id, name, color, warm, lip, nail })),
+  hair: [["long_straight", "Long straight"], ["long_waves", "Soft waves"], ["curls_long", "Long curls"], ["lob", "Wavy lob"], ["bob", "Classic bob"], ["ponytail", "Ponytail"], ["bun_high", "Top bun"], ["bun_low", "Low bun"], ["afro", "Afro"], ["pixie", "Pixie"], ["side_part", "Side part"], ["crop", "Textured crop"], ["slick", "Slicked back"], ["buzz", "Buzz cut"], ["bald", "Shaved"]].map(([id, name]) => ({ id, name })),
+  hairColor: [["black", "Black", "#17120f"], ["espresso", "Espresso", "#2f1d14"], ["brown", "Brown", "#4e301e"], ["chestnut", "Chestnut", "#6b3a20"], ["auburn", "Auburn", "#7c3118"], ["copper", "Copper", "#b5521f"], ["caramel", "Caramel", "#9a6638"], ["honey", "Honey blonde", "#bd8a4c"], ["blonde", "Blonde", "#d9b476"], ["platinum", "Platinum", "#e8dcc4"], ["silver", "Silver", "#a9abb0"], ["wine", "Wine", "#5e1428"], ["rose", "Rose", "#d98a96"], ["coral", "Coral", "#e8674a"], ["lavender", "Lavender", "#9c86c4"], ["blue", "Blue", "#2f5fa8"], ["teal", "Teal", "#1f7a78"]].map(c3),
+  eyes: [["brown", "Brown", "#6b3f1f"], ["hazel", "Hazel", "#74552f"], ["amber", "Amber", "#95602a"], ["green", "Green", "#55773f"], ["blue", "Blue", "#4a7ba6"], ["grey", "Grey", "#76848e"], ["dark", "Dark", "#2e1a10"]].map(c3),
+  brows: [["soft", "Soft", [0, 0, 1, .92]], ["arched", "Arched", [.3, 1.1, .95, 1]], ["straight", "Straight", [.4, -1.3, 1.05, .95]], ["thick", "Full", [0, .1, 1.45, 1]], ["thin", "Thin", [.6, .5, .62, 1]]].map(([id, name, shape]) => ({ id, name, shape })),
+  lashes: [{ id: "none", name: "None", length: 0 }, { id: "natural", name: "Natural", length: .8, count: 1, lower: true }, { id: "volume", name: "Volume", length: 1.12, count: 1.45, lower: true }, { id: "doll", name: "Long", length: 1.4, count: 1.15, lower: true }],
+  lips: [["nude", "Nude", "#b9705f"], ["rose", "Rose", "#c2596a"], ["coral", "Coral", "#e0604c"], ["red", "Red", "#b51f2a"], ["berry", "Berry", "#8a2345"], ["plum", "Plum", "#5e2340"], ["brown", "Brown", "#7a3f30"]].map(c3),
+  blush: [["peach", "Peach", "#ec8a68"], ["rose", "Rose", "#df6c74"], ["berry", "Berry", "#bd4a62"]].map(c3),
+  shadow: [["taupe", "Taupe", "#8a6455"], ["bronze", "Bronze", "#9a5a2c"], ["rose", "Rose", "#c0707a"], ["plum", "Plum", "#6a3a5c"], ["smoky", "Smoky", "#33292b"], ["blue", "Blue", "#3f6a9c"], ["green", "Green", "#4a7a5e"]].map(c3),
+  nails: [["milk", "Milk", "#f0dcd2"], ["nude", "Nude", "#d9a08c"], ["rose", "Rose", "#d4748a"], ["coral", "Coral", "#ff6a4d"], ["red", "Red", "#b3121f"], ["wine", "Wine", "#5a0f22"], ["black", "Black", "#121114"], ["white", "White", "#f4f2f0"], ["lilac", "Lilac", "#b59ad0"], ["blue", "Blue", "#2f5fa8"], ["mint", "Mint", "#8fcdb5"], ["gold", "Gold", "#c79a4a"], ["silver", "Silver", "#b9bcc4"]].map(c3),
+  nailShape: [["squoval", "Squoval"], ["square", "Square"], ["round", "Round"], ["almond", "Almond"], ["coffin", "Ballerina"], ["stiletto", "Stiletto"]].map(([id, name]) => ({ id, name })),
+  nailFinish: [["gloss", "Gloss"], ["matte", "Matte"], ["glitter", "Glitter"], ["chrome", "Chrome"], ["french", "French"], ["ombre", "Ombré"]].map(([id, name]) => ({ id, name })),
+  cloth: [["ink", "Ink", "#26262b"], ["sand", "Sand", "#c9a58c"], ["white", "White", "#ece7e2"], ["coral", "Coral", "#ff6a4d"], ["sea", "Sea blue", "#1e4b5f"], ["wine", "Wine", "#6a1f34"], ["sage", "Sage", "#7f9a80"]].map(c3)
+};
+function c3([id, name, color]) { return { id, name, color }; }
+export function colorOf(kind, id) { return (CATALOG[kind].find((c) => c.id === id) || CATALOG[kind][0]).color; }
+
+export const DEFAULT_LOOK = {
+  shape: {}, skin: "peach", freckles: 0, hair: "long_waves", hairColor: "chestnut", hairTips: null, eyes: "hazel", brows: "soft", lashes: "natural",
+  lips: null, gloss: false, blush: null, shadow: null, liner: false, nails: null, nailShape: "squoval", nailFinish: "gloss", nailLength: .15, top: true, bottom: true, cloth: "ink"
+};
+export const PRESETS = {
+  female: { shape: { male: 0 }, hair: "long_waves", lashes: "natural", brows: "soft", top: true },
+  male: { shape: { male: 1, muscle: .35 }, hair: "side_part", lashes: "none", brows: "thick", top: false, lips: null, blush: null, shadow: null, liner: false, nails: null, nailLength: 0 },
+  neutral: { shape: { male: .5, bust: -1 }, hair: "crop", lashes: "natural", brows: "straight", top: true }
+};

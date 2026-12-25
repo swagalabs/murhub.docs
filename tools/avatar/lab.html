@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>Avatar lab</title>
+<style>body{margin:0;background:linear-gradient(#fff9f6,#f6e3da)}canvas{display:block;width:100vw;height:100vh}</style><canvas id="c"></canvas>
+<script type="module">
+/* Developer page: the bare avatar without the prototype around it. Open the console and use `lab`. */
+import { AvatarEngine } from "../../js/avatar/engine.js";
+import { Tattoos, inkOf, paperOf, readPicture } from "../../js/avatar/tattoo.js";
+import { drawFlash } from "../../js/avatar/flash.js";
+const e = window.lab = new AvatarEngine(document.getElementById("c"), "../../avatar/");
+window.err = null; addEventListener("error", (x) => window.err = x.message);
+e.load().then(() => { e.resize(); e.start(); window.tat = new Tattoos(e); window.ink = (id) => inkOf(drawFlash(id)); Object.assign(window, { inkOf, paperOf, readPicture }); return e.setLook({}); }).then(() => { window.ready = 1; }).catch((x) => { window.err = x.stack; });
+let d = null; const c = e.canvas; c.onpointerdown = (x) => d = [x.clientX, x.clientY]; c.onpointermove = (x) => { if (d) { e.orbit(x.clientX - d[0], x.clientY - d[1]); d = [x.clientX, x.clientY]; } }; onpointerup = () => d = null; c.onwheel = (x) => e.zoom(Math.exp(x.deltaY * .001));
+</script>

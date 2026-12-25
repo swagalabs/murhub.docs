@@ -1,0 +1,149 @@
+/* The live avatar: scene, light, camera, idle motion. Used by the Tattoo try-on screen. */
+import * as T from "../vendor/three.min.js";
+import { Body, fetchPack } from "./model.js";
+import { skinMaterial, clothMaterial, eyeMaterial, hairMaterial, nailMaterial } from "./materials.js";
+import { loadHair, hairGeometry, lashGeometry, nailGeometry } from "./hair.js";
+import { DEFAULT_LOOK, colorOf, CATALOG } from "./catalog.js";
+
+export const VIEWS = {
+  full: { at: [0, .905, 0], h: 2.02, yaw: 18 }, body: { at: [0, 1.05, 0], h: 1.25, yaw: 18 }, face: { at: [0, 1.580, .02], h: .335, yaw: 14 }, hair: { at: [0, 1.555, 0], h: .50, yaw: 28 },
+  chest: { at: [0, 1.27, 0], h: .62, yaw: 8 }, back: { at: [0, 1.20, 0], h: .80, yaw: 180 }, hips: { at: [0, .90, 0], h: .62, yaw: 180 },
+  armL: { at: [.215, 1.13, 0], h: .66, yaw: 70 }, armR: { at: [-.215, 1.13, 0], h: .66, yaw: -70 }, legs: { at: [0, .45, 0], h: 1.05, yaw: 24 }, hand: { at: [.250, .790, .055], h: .27, yaw: 60 }
+};
+const rad = (d) => d * Math.PI / 180, lerp = (a, b, t) => a + (b - a) * t;
+
+export class AvatarEngine {
+  constructor(canvas, base) {
+    this.canvas = canvas; this.baseUrl = base || "avatar/";
+    const r = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance" });
+    r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.0; r.outputColorSpace = T.SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
+    this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(22, 1, .05, 30);
+    this.view = { at: new T.Vector3(...VIEWS.full.at), h: VIEWS.full.h, yaw: rad(VIEWS.full.yaw), pitch: 0 }; this.goal = { at: this.view.at.clone(), h: this.view.h, yaw: this.view.yaw, pitch: 0 };
+    this.lights(); this.time = 0; this.still = 0; this.blink = 2; this.frames = 0; this.shapes = {}; this.running = false; this.look = { x: 0, y: 0 };
+    this.layers = [];
+  }
+
+  lights() {
+    const s = new T.Scene(), box = (w, h, x, y, z, c, k) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+    s.add(new T.Mesh(new T.SphereGeometry(20, 24, 16), new T.MeshBasicMaterial({ color: new T.Color("#d9d2cf").multiplyScalar(.62), side: T.BackSide })));
+    box(7, 7, -6, 6, 7, "#fff3e6", 5.2); box(5, 8, 9, 2, 4, "#e6ecff", 1.7); box(3, 9, 7, 3, -8, "#ffe3d2", 4.0); box(3, 9, -8, 3, -7, "#f3eeff", 2.4); box(14, 14, 0, -8, 0, "#c98f78", .55);
+    const p = new T.PMREMGenerator(this.renderer); this.scene.environment = p.fromScene(s, .035).texture; this.scene.environmentIntensity = .62; p.dispose();
+    const key = this.key = new T.DirectionalLight("#fff5ec", 1.85); key.position.set(-1.6, 3.6, 3.2); key.target.position.set(0, .9, 0); key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; key.shadow.normalBias = .006; key.shadow.bias = -.0002;
+    this.scene.add(key, key.target);
+    const rim = new T.DirectionalLight("#ffdcc8", 1.2); rim.position.set(2.4, 2.2, -2.8); this.scene.add(rim);
+    const rim2 = new T.DirectionalLight("#f0ecff", .5); rim2.position.set(-2.8, 1.8, -2.2); this.scene.add(rim2);
+    this.fill = new T.DirectionalLight("#fff1ea", .55); this.scene.add(this.fill);                 // a soft light that stays with the viewer
+    const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"), q = g.createRadialGradient(128, 128, 6, 128, 128, 126);
+    q.addColorStop(0, "rgba(40,20,12,.50)"); q.addColorStop(.45, "rgba(40,20,12,.20)"); q.addColorStop(1, "rgba(40,20,12,0)"); g.fillStyle = q; g.fillRect(0, 0, 256, 256);
+    const f = new T.Mesh(new T.PlaneGeometry(1.15, .85), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false })); f.rotation.x = -Math.PI / 2; f.position.y = .0005; this.scene.add(f);
+  }
+
+  async load() {
+    const body = this.body = await Body.load(this.baseUrl), I = body.info;
+    this.skin = skinMaterial(I); this.cloth = clothMaterial();
+    const root = this.figure = new T.Group(); root.add(body.root); this.scene.add(root);
+    this.skinMesh = body.mesh(body.geometry, this.skin); this.skinMesh.castShadow = this.skinMesh.receiveShadow = true; root.add(this.skinMesh);
+    this.clothMesh = body.mesh(this.clothGeometry(), this.cloth); this.clothMesh.receiveShadow = true; root.add(this.clothMesh);
+    this.eyeMat = eyeMaterial(); this.eyes = [1, -1].map((s) => { const m = new T.Mesh(new T.SphereGeometry(1, 48, 32), this.eyeMat); m.userData.side = s; body.bones.head.add(m); return m; });
+    this.hairMat = hairMaterial(); this.nailMat = nailMaterial(); this.lashMat = new T.MeshBasicMaterial({ color: "#1a100c", side: T.DoubleSide });
+    this.pose(0); this.placeEyes();
+    return this;
+  }
+
+  /** Everything about the person at once. Only what changed is rebuilt. */
+  async setLook(look) {
+    const old = this.applied || {}, L = this.look_ = { ...DEFAULT_LOOK, ...look }, ch = (k) => JSON.stringify(old[k]) !== JSON.stringify(L[k]), U = this.skin.userData.uniforms, set = (u, hex) => u.value.set(hex);
+    this.applied = JSON.parse(JSON.stringify(L));
+    if (ch("shape")) this.setShape(L.shape);
+    const tone = CATALOG.skin.find((s) => s.id === L.skin) || CATALOG.skin[3], hair = colorOf("hairColor", L.hairColor), tips = L.hairTips ? colorOf("hairColor", L.hairTips) : hair;
+    set(U.uSkin, tone.color); set(U.uWarm, tone.warm); U.uFreckles.value = L.freckles;
+    U.uLipA.value = L.lips ? .80 : .42; set(U.uLip, L.lips ? colorOf("lips", L.lips) : tone.lip); if (L.lips) U.uLip.value.multiplyScalar(.72); U.uLipGloss.value = L.gloss ? 1 : .3; U.uBlushA.value = L.blush ? .62 : .16; set(U.uBlush, L.blush ? colorOf("blush", L.blush) : tone.warm);
+    U.uShadowA.value = L.shadow ? .8 : 0; if (L.shadow) set(U.uShadow, colorOf("shadow", L.shadow)); U.uLiner.value = L.liner ? 1 : 0;
+    const brow = CATALOG.brows.find((b) => b.id === L.brows) || CATALOG.brows[0]; U.uBrowShape.value.set(...brow.shape); U.uBrow.value.set(hair).lerp(new T.Color("#1c110b"), .55);
+    set(this.hairMat.userData.uniforms.uHair, hair); set(this.hairMat.userData.uniforms.uTips, tips); this.hairMat.userData.uniforms.uMix.value = L.hairTips ? 1 : 0;
+    U.uScalpColor.value.set(hair).multiplyScalar(.55); U.uScalp.value = L.hair === "bald" ? 0 : L.hair === "buzz" ? .82 : 1;
+    set(this.eyeMat.userData.uniforms.uIris, colorOf("eyes", L.eyes));
+    const C = this.cloth.userData.uniforms; C.uTop.value = L.top ? 1 : 0; C.uBottom.value = L.bottom ? 1 : 0; C.uBoxer.value = (L.shape.male || 0) > .5 ? 1 : 0; set(C.uCloth, colorOf("cloth", L.cloth)); this.clothMesh.visible = !!(L.top || L.bottom);
+    if (ch("lashes")) { this.take("lash"); const q = CATALOG.lashes.find((x) => x.id === L.lashes); if (q && q.length) { const g = lashGeometry(this.body.info, q), e = this.body.info.eye.centre; this.put("lash", g, this.lashMat, ...this.body.bind(g.attributes.position.array, (x, y, z) => Math.hypot(Math.abs(x) - e[0], y - e[1], z - e[2]) < .021)); this.parts.lash.userData.worn.lash = true; } }
+    if (ch("nailShape") || ch("nailLength")) { this.take("nails"); this.body.shape({}); const g = nailGeometry(this.body.info, 0, L.nailShape, L.nailLength); this.put("nails", g, this.nailMat, ...this.body.bind(g.attributes.position.array, (x, y) => y < .84 && Math.abs(x) > .2), true); this.setShape(L.shape); }
+    const NU = this.nailMat.userData.uniforms, fin = ["gloss", "matte", "glitter", "chrome", "french", "ombre"].indexOf(L.nailFinish); set(NU.uNail, L.nails ? colorOf("nails", L.nails) : tone.nail); NU.uFinish.value = L.nails ? fin : 0;
+    this.nailMat.roughness = fin === 1 && L.nails ? .72 : fin === 3 && L.nails ? .16 : .24; this.nailMat.clearcoat = fin === 1 && L.nails ? 0 : 1; this.nailMat.metalness = fin === 3 && L.nails ? .95 : 0;
+    this.touch();
+    if (ch("hair")) {
+      const want = L.hair; if (want === "bald" || want === "buzz") this.take("hair");
+      else { const p = await loadHair(this.baseUrl, want); if (this.look_.hair !== want) return; const h = hairGeometry(p); this.take("hair"); this.put("hair", h.geometry, this.hairMat, h.bindId, h.bindWeight, true); }
+      this.touch();
+    }
+  }
+  put(name, g, mat, id, w, shadow) { const m = this.body.mesh(g, mat); m.userData.worn = this.body.wear(g, id, w); m.receiveShadow = true; m.castShadow = !!shadow; this.figure.add(m); (this.parts = this.parts || {})[name] = m; }
+  take(name) { const m = this.parts && this.parts[name]; if (!m) return; this.body.drop(m.userData.worn); this.figure.remove(m); m.geometry.dispose(); delete this.parts[name]; }
+
+  /** Only the triangles that can ever be covered by underwear. */
+  clothGeometry() {
+    const g = this.body.geometry, B = this.body.base, I = this.body.index, keep = [], bi = g.attributes.skinIndex.array, bw = g.attributes.skinWeight.array, arm = (v) => { let s = 0; for (let k = 0; k < 4; k++) if (bi[4 * v + k] > 5 && bi[4 * v + k] !== 8 && bi[4 * v + k] < 11) s += bw[4 * v + k]; return s > 60; };
+    for (let t = 0; t < I.length; t += 3) { let k = 0; for (let c = 0; c < 3; c++) { const v = 3 * I[t + c], x = Math.abs(B[v]), y = B[v + 1]; if (y > .66 && y < 1.48 && x < .20 && !arm(I[t + c])) k++; } if (k === 3) keep.push(I[t], I[t + 1], I[t + 2]); }
+    const o = new T.BufferGeometry(); for (const n of ["position", "normal", "rest", "ao", "skinIndex", "skinWeight"]) o.setAttribute(n, g.attributes[n]);
+    o.setIndex(new T.BufferAttribute(new Uint32Array(keep), 1)); return o;
+  }
+
+  setShape(values) { this.shapes = { ...values }; this.body.shape(this.shapes); this.placeEyes(); for (const l of this.layers) l.follow && l.follow(); this.touch(); }
+  placeEyes() {
+    const e = this.body.info.eye, s = this.shapes, h = this.body.info.joints.head, r = e.r * (1 + .10 * (s.eye_size || 0) - .03 * (s.male || 0));
+    for (const m of this.eyes) { m.position.set(m.userData.side * (e.centre[0] + .0012 * (s.face_w || 0) + .0006 * (s.male || 0)) - h[0], e.centre[1] - h[1], e.centre[2] - .001 * (s.male || 0) - h[2]); m.scale.setScalar(r); }
+    this.body.lids(this.eyes.map((m) => ({ y: m.position.y + h[1], z: m.position.z + h[2] })));
+  }
+
+  /** Idle pose: weight on one leg, soft arms, breathing. `k` 0 gives the resting frame used while placing a tattoo. */
+  pose(t, k = 1) {
+    const b = this.body.bones, s = (f, p = 0) => Math.sin(t * f + p) * k, br = s(1.5);
+    b.root.rotation.set(0, rad(-2), rad(1.1)); b.spine.rotation.set(rad(-.5 + .35 * br), rad(1.5 + .5 * s(.6)), rad(-2.0 + .25 * s(.6)));
+    b.chest.rotation.set(rad(.4 - .6 * br), rad(1.5), rad(-.6)); b.chest.scale.setScalar(1 + .0022 * br);
+    b.neck.rotation.set(rad(1.2 + .2 * br), rad(-1), rad(1.2)); b.head.rotation.set(rad(-1.2 + 1.0 * s(.5, 1)) + this.look.y * .35, rad(-1 + 2.2 * s(.37)) + this.look.x * .45, rad(1.6 + .8 * s(.43, 2)));
+    b.armL.rotation.set(rad(3 + .5 * br), 0, rad(-6.5 + .5 * br)); b.armR.rotation.set(rad(1 + .5 * br), 0, rad(8.5 - .5 * br));
+    b.foreL.rotation.set(rad(-9 + .6 * br), 0, rad(-2)); b.foreR.rotation.set(rad(-5 + .6 * br), 0, rad(3)); b.handL.rotation.set(0, 0, rad(-1)); b.handR.rotation.set(0, 0, rad(1));
+    b.legL.rotation.set(rad(-.6), rad(6), rad(1.0)); b.legR.rotation.set(rad(.5), rad(-3), rad(-1.6));
+  }
+
+  setView(name, now) { const v = typeof name === "string" ? VIEWS[name] : name, g = this.goal; g.at.set(...v.at); g.h = v.h; let y = rad(v.yaw); while (y - this.view.yaw > Math.PI) y -= 2 * Math.PI; while (y - this.view.yaw < -Math.PI) y += 2 * Math.PI; g.yaw = y; g.pitch = rad(v.pitch || 0); if (now) { this.view.at.copy(g.at); Object.assign(this.view, { h: g.h, yaw: g.yaw, pitch: g.pitch }); } this.touch(); }
+  /** Finish a camera move at once. */
+  settle() { this.view.at.copy(this.goal.at); Object.assign(this.view, { h: this.goal.h, yaw: this.goal.yaw, pitch: this.goal.pitch }); this.aim(); }
+  orbit(dx, dy) { this.goal.yaw -= dx * .0085; this.goal.pitch = Math.max(-.5, Math.min(.85, this.goal.pitch + dy * .005)); this.touch(); }
+  zoom(k) { this.goal.h = Math.max(.16, Math.min(2.2, this.goal.h * k)); this.touch(); }
+  pan(dx, dy) { const s = this.goal.h / this.canvas.clientHeight, y = this.goal.yaw; this.goal.at.x = Math.max(-.4, Math.min(.4, this.goal.at.x - dx * s * Math.cos(y))); this.goal.at.z = Math.max(-.2, Math.min(.2, this.goal.at.z + dx * s * Math.sin(y))); this.goal.at.y = Math.max(.05, Math.min(1.68, this.goal.at.y + dy * s)); this.touch(); }
+  touch() { this.dirty = true; }
+
+  resize() {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return; const d = Math.min(window.devicePixelRatio || 1, 2);
+    if (this.w === w && this.hh === h && this.d === d) return; this.w = w; this.hh = h; this.d = d;
+    this.renderer.setPixelRatio(d); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.dirty = true;
+  }
+  aim(cam = this.camera, v = this.view) {
+    const need = Math.max(v.h, v.h > 1.4 ? .62 / cam.aspect : 0), D = need / 2 / Math.tan(rad(cam.fov / 2)) + .06, c = Math.cos(v.pitch);
+    cam.position.set(v.at.x + Math.sin(v.yaw) * c * D, v.at.y + Math.sin(v.pitch) * D, v.at.z + Math.cos(v.yaw) * c * D); cam.lookAt(v.at); cam.near = Math.max(.05, D - 1.4); cam.far = D + 3; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); this.fill.position.copy(cam.position).sub(v.at).normalize().multiplyScalar(3); this.fill.position.y += .8;
+  }
+
+  tick(dt) {
+    const v = this.view, g = this.goal, a = 1 - Math.exp(-dt * 9); v.at.lerp(g.at, a); v.h = lerp(v.h, g.h, a); v.yaw = lerp(v.yaw, g.yaw, a); v.pitch = lerp(v.pitch, g.pitch, a);
+    this.still = this.hold || this.calm ? Math.max(0, this.still - dt * 4) : Math.min(1, this.still + dt * 2); this.time += dt;
+    // the head turns a little towards the viewer, the eyes a little more
+    let y = v.yaw % (2 * Math.PI); if (y > Math.PI) y -= 2 * Math.PI; if (y < -Math.PI) y += 2 * Math.PI; const front = Math.max(0, 1 - Math.abs(y) / 1.5) * this.still;
+    this.look.x = lerp(this.look.x, Math.max(-.5, Math.min(.5, y)) * front, a * .35); this.look.y = lerp(this.look.y, -v.pitch * front * .4, a * .35);
+    this.pose(this.time, this.still);
+    for (const e of this.eyes) { e.rotation.y = this.look.x * .55 + e.userData.side * -.03; e.rotation.x = this.look.y * .4 + .01; }
+    this.blink -= dt; if (this.blink < 0) this.blink = 2.5 + Math.random() * 3.5;
+    const b = this.blink < .16 && this.still > .9 ? Math.sin(this.blink / .16 * Math.PI) : 0; this.body.blink(b < .02 ? 0 : b);
+    this.aim(); for (const l of this.layers) l.update && l.update(this);
+    this.renderer.render(this.scene, this.camera); this.frames++;
+  }
+  start() { if (this.running) return; this.running = true; let last = performance.now(); const f = (n) => { if (!this.running) return; if (!this.canvas.isConnected) return this.dispose(); this.resize(); if (this.w) this.tick(Math.min(.05, (n - last) / 1000)); last = n; requestAnimationFrame(f); }; requestAnimationFrame(f); }
+  stop() { this.running = false; }
+
+  /** A still picture of the current view. */
+  snapshot(w, h, background) {
+    const r = this.renderer, cam = this.camera.clone(); cam.aspect = w / h; this.aim(cam); const d = r.getPixelRatio(); r.setPixelRatio(1); r.setSize(w, h, false);
+    r.render(this.scene, cam); const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); if (background) { const q = g.createLinearGradient(0, 0, 0, h); background.forEach((s, i) => q.addColorStop(i / (background.length - 1), s)); g.fillStyle = q; g.fillRect(0, 0, w, h); }
+    g.drawImage(r.domElement, 0, 0); r.setPixelRatio(d); this.w = 0; this.resize(); return c;
+  }
+  dispose() { this.running = false; this.renderer.dispose(); this.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); this.renderer.forceContextLoss(); }
+}

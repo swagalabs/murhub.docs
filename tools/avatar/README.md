@@ -1,0 +1,56 @@
+# Tattoo try-on: the 3D avatar
+
+The try-on screen of the Morfana beta shows a live 3D figure. People choose a body, skin, face, hair, makeup, nails and underwear, and put tattoos on it. Everything runs in the browser. Looks and uploaded sketches stay on the device.
+
+## See it
+
+```
+python3 -m http.server 8000
+```
+
+Run this in the repository folder and open <http://localhost:8000/beta.html>. In the top bar, pick **Tattoo try-on** in the list of screens. Opening `beta.html` as a file doesn't work, because browsers don't load modules and model files that way.
+
+## What is where
+
+| Path | What it does |
+|---|---|
+| `js/beta-tryon.js`, `css/beta-tryon.css` | The screen inside the prototype. Loads the avatar only when the screen opens |
+| `js/avatar/screen.js` | Panel, gestures, undo, saving, handing the picture to a booking |
+| `js/avatar/engine.js` | Scene, light, camera, idle motion, `setLook()`, `snapshot()` |
+| `js/avatar/model.js`, `materials.js`, `hair.js` | Body and sliders, skin and makeup, hair, lashes and nails |
+| `js/avatar/tattoo.js` | Reads a picture, removes the paper, lays it on the skin |
+| `js/avatar/flash.js` | Twelve tattoo designs drawn with code |
+| `js/avatar/catalog.js` | Every colour, hairstyle and preset with its name. Start here to add a colour |
+| `js/avatar/store.js` | Saving on the device: `localStorage` and IndexedDB |
+| `avatar/` | Built files: the model, hairstyles, thumbnails. Don't edit by hand |
+| `tools/avatar/` | The sources of the model and developer pages |
+
+## Rebuild the model
+
+The figure is described by numbers in `character.py` and hairstyles by `hair.py`. Both were written for this project. No downloaded models or scans are used.
+
+```
+cd tools/avatar
+pip install torch numpy scipy scikit-image fast-simplification pillow
+python build.py ../../avatar 76000     # about a minute; QUICK=1 skips the sliders
+python hair.py ../../avatar            # a few seconds; always after build.py
+python view.py out.png front,face      # a quick look at the sculpt without a browser
+```
+
+Hairstyles refer to points of the model by number, so run `hair.py` after every `build.py`.
+
+- The lid curve is written in four places: `lids()` in `character.py`, `FACE` in `materials.js`, `lashGeometry` in `hair.js` and `lids` in `model.js`. Change them together.
+- `lab.html` shows the bare avatar. Use `lab` and `tat` in the console.
+- `thumbs.html` renders the pictures of `avatar/look/`, `flash.html` shows all tattoo designs.
+- After any change to files that the app loads, raise `VERSION` in `sw.js`.
+
+## Limits
+
+- The figure is a smooth adult mannequin without intimate details. The screen opens from 18 years.
+- Tattoos: up to 12 at once, 2 to 45 cm wide. Uploads: PNG, JPEG or WebP up to 12 MB.
+- Ink darkens the skin like real ink, so white ink doesn't show, and dark ink is subtle on dark skin.
+- WebGL 2 is required. Without it the screen says so.
+
+## Licences
+
+`js/vendor/three.min.js` is three.js r188 (MIT), reduced to the parts used here. It was bundled with esbuild from an entry file that re-exports the classes used as `T.…` in `js/avatar/`. The model, hairstyles, shaders and tattoo designs are original work for this project.
