@@ -24,8 +24,9 @@
   function meta(d) { return "€" + d.price + " · " + d.cm + " cm"; }
 
   /* the drawing itself; code and pictures load only when a design is on the screen */
+  var drawn = {};
   function picture(d, px) {
-    if (d.flash) return import("./avatar/flash.js").then(function (m) { return m.drawFlash(d.flash, px || 512); });
+    var id = d.flash + (px || 512); if (d.flash) return drawn[id] || (drawn[id] = import("./avatar/flash.js").then(function (m) { return m.drawFlash(d.flash, px || 512); }));
     return import("./avatar/store.js").then(function (m) { return m.getPicture(d.file); });
   }
   function fill(el) {
@@ -55,10 +56,11 @@
 
   /* The design becomes the service of this booking, with its own price and time. */
   function book(d, o) {
+    if (A.needAuth("Sign up to book", function () { book(d, o); })) return;
     var before = S.bk, l = (MF.SERVICES[d.by] || []).filter(function (s) { return s[0].indexOf("d-") !== 0; });
     MF.SERVICES[d.by] = [[d.id, "“" + d.name + "” design", d.mins, d.price, false, false, "Design"]].concat(l);
-    A.startBooking(d.by, null, d.id); if (!S.bk || S.bk === before) return false;
-    o = o || {}; if (o.photo) S.bk.photos.push(o.photo); S.bk.comment = o.note || ""; S.bk.design = d.id; return true;
+    A.startBooking(d.by, null, d.id); if (!S.bk || S.bk === before) return;
+    o = o || {}; if (o.photo) S.bk.photos.push(o.photo); S.bk.comment = o.note || ""; S.bk.design = d.id;
   }
 
   /* ======================= ARTIST SIDE: my designs ======================= */
@@ -94,7 +96,7 @@
       sh.addEventListener("click", function (e) {
         var b = e.target.closest("[data-dsave]"); if (!b || !pic) return; b.disabled = true;
         import("./avatar/store.js").then(function (m) { return m.putPicture(pic, "d"); }).then(function (file) {
-          var cm = num("#dz-cm", 2, 45, 10); saved.own.unshift({ id: "d-own" + Date.now().toString(36), by: k, file: file, cut: paper, name: $("#dz-name", sh).value.trim() || "New design", price: num("#dz-price", 0, 9999, 100), cm: cm, mins: Math.max(40, Math.round(cm * .9) * 10), style: "Custom" });
+          var cm = num("#dz-cm", 2, 45, 10); saved.own.unshift({ id: "d-own" + Date.now().toString(36), by: k, file: file, cut: paper, name: $("#dz-name", sh).value.replace(/[<>&"]/g, "").trim() || "New design", price: num("#dz-price", 0, 9999, 100), cm: cm, mins: Math.max(40, Math.round(cm * .9) * 10), style: "Custom" });
           var ok = keep(); close(); setTimeout(function () { go("mdesigns", {}, "fade"); A.toast(ok ? "Clients can try it on now" : "Added for this visit only: the browser blocks saving", ok ? "check" : "shield"); }, 240);
         });
       });

@@ -7,7 +7,7 @@ const take = async (id, look, view, w, h) => { await e.setLook({ ...DEFAULT_LOOK
 try {
   await e.load(); e.resize();
   for (const h of CATALOG.hair) { const long = /^(long|curls)/.test(h.id), mid = /^(lob|bob)$/.test(h.id); await take(h.id, { hair: h.id, hairColor: "chestnut", skin: "peach" }, long ? { at: [0, 1.50, 0], h: .52, yaw: 26 } : mid ? { at: [0, 1.545, 0], h: .40, yaw: 26 } : { at: [0, 1.60, -.01], h: .36, yaw: /^(pony|bun)/.test(h.id) ? 62 : 30 }, 160, 160); }
-  for (const p of ["female", "male", "neutral"]) await take(p, { ...PRESETS[p], hairColor: p === "male" ? "espresso" : p === "neutral" ? "honey" : "chestnut" }, { at: [0, 1.36, 0], h: .82, yaw: 16 }, 220, 270);
+  for (const p of ["female", "male", "neutral"]) await take(p, PRESETS[p], { at: [0, 1.36, 0], h: .82, yaw: 16 }, 220, 270);
   window.ready = 1;
 } catch (x) { window.err = x.stack; }
 </script>

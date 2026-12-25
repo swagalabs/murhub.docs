@@ -112,6 +112,11 @@
     A.toast(as === "salon" ? "Salon mode · Studio Gija" : "Master mode · " + P[me()].name, "swap");
   }
   window.MFM.switchTo = switchTo; window.MFM.me = me;
+  /* tattoo sessions are long: clients are not offered an hour that is already in the artist's calendar */
+  window.MFM.taken = function (k, day, t) {
+    if (!window.MFD || !MFD.list(k).length) return false; var at = function (x) { x = x.split(":"); return x[0] * 60 + +x[1]; }, a = at(t);
+    return (M.agenda[k] || []).some(function (x) { var b = at(x.t); return x.st !== "declined" && x.st !== "cancelled" && (x.day || 0) === day && a < b + x.d && a + 90 > b; });
+  };
   /* a client's booking arrives in the artist's calendar as a request */
   window.MFM.receive = function (bk, nb, tt) {
     var l = M.agenda[bk.master]; if (!l) return;

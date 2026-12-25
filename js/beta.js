@@ -185,7 +185,7 @@
     if (onMount) onMount(sh, close);
     return close;
   }
-  function authSheet(reason) {
+  function authSheet(reason, then) {
     sheet(
       "<h2>" + (reason || "Join " + cap(NAME)) + "</h2>" +
       '<p class="sub" style="margin:0">Save looks, message masters and book in a few taps. It takes 20 seconds.</p>' +
@@ -203,7 +203,7 @@
           close();
           setTimeout(function () {
             toast("Welcome! You're signed in with " + (b.dataset.auth === "phone" ? "your phone" : b.dataset.auth === "email" ? "email" : b.dataset.auth), "check");
-            if (current && current.dataset.screen === "feed") go("feed", {}, "fade");
+            if (then) then(); else if (current && current.dataset.screen === "feed") go("feed", {}, "fade");
           }, 280);
         });
       });
@@ -513,13 +513,13 @@
   function slots(master, i) {
     var d = dayAt(i); if (d.getDay() === 0) return [];
     var all = ["10:00", "11:00", "12:30", "13:30", "14:00", "15:30", "16:30", "17:00", "18:30"], seed = master.length * 7 + i * 13;
-    return all.filter(function (_, k) { return ((seed + k * 5) % 7) < (i === 0 ? 2 : 4); });
+    return all.filter(function (t, k) { return ((seed + k * 5) % 7) < (i === 0 ? 2 : 4) && !(window.MFM && MFM.taken && MFM.taken(master, i, t)); });
   }
   function nextSlot(master) {
     for (var i = 0; i < 14; i++) { var s = slots(master, i); if (s.length) return dayLabel(i) + " · " + s[0]; }
     return "No slots";
   }
-  function needAuth(reason) { if (!S.user) { authSheet(reason); return true; } return false; }
+  function needAuth(reason, then) { if (!S.user) { authSheet(reason, then); return true; } return false; }
   function unwindTo(name) {
     var i = -1; stack.forEach(function (x, k) { if (x.name === name) i = k; });
     if (i <= 0) return go("feed", {}, "root");
@@ -548,7 +548,7 @@
     });
   }
   function startBooking(master, post, svcId, day) {
-    if (needAuth("Sign up to book")) return;
+    if (needAuth("Sign up to book", function () { startBooking(master, post, svcId, day); })) return;
     var svc = MF.SERVICES[master] || [];
     if (P[master].cat.indexOf("Tattoo") >= 0 && age() < 18) {
       return sheet('<h2>Tattoo booking is 18+</h2><p class="sub">You can save tattoo work and follow artists now. Booking opens when you turn 18.</p>' +
@@ -1144,7 +1144,7 @@
 
   window.MFAPP = {
     S: S, SCREENS: SCREENS, go: go, back: back, sheet: sheet, toast: toast, authSheet: authSheet, needAuth: needAuth, tabbar: tabbar,
-    startBooking: startBooking, slots: slots, dayLabel: dayLabel, dayAt: dayAt, money: money, dur: dur, postById: postById, postCard: postCard,
+    startBooking: startBooking, needAuth: needAuth, slots: slots, dayLabel: dayLabel, dayAt: dayAt, money: money, dur: dur, postById: postById, postCard: postCard,
     age: age, esc: esc, $: $, $$: $$, applyTheme: applyTheme, set: set, mark: mark, bkTotals: bkTotals, NAME: NAME, MONTHS: MONTHS, DOW: DOW, MON: MON,
     current: function () { return current; }, stack: function () { return stack; }, root: function () { return root; }
   };

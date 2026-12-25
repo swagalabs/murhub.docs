@@ -12,7 +12,8 @@
         bar('<button class="iconbtn" data-shot aria-label="Take a picture" title="Take a picture">' + icon("camera") + "</button>") + '<div class="av-side"></div></div>' +
         '<div class="av-panel first"><button class="av-grab" aria-label="Show or hide the tools" aria-expanded="true"><i></i></button><div class="av-tabs hscroll" role="tablist"></div><div class="av-body"></div></div>';
     },
-    mount: function (el) {
+    mount: function (el, q) {
+      var wish = q && q.design; if (q) delete q.design;      // only once: coming back must not add it again
       var stage = $(".av-stage", el); if (!stage) return;
       function fail(e) {
         if (e) console.error(e); if (!el.isConnected) return; var gl = false; try { gl = !!document.createElement("canvas").getContext("webgl2"); } catch (x) { gl = false; }
@@ -20,7 +21,7 @@
         $("[data-again]", el).addEventListener("click", function () { A.go("tryon", {}, "fade"); });
       }
       el.addEventListener("av-fail", function () { fail(); });
-      import("./avatar/screen.js").then(function (m) { return m.mount(el, A, MF); }).then(function (x) { window.MFTRYON = x; }).catch(fail);
+      import("./avatar/screen.js").then(function (m) { return m.mount(el, A, MF, wish); }).then(function (x) { window.MFTRYON = x; }).catch(fail);
     }
   };
 })();

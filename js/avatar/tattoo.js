@@ -139,7 +139,8 @@ export class Tattoos {
     mesh.renderOrder = 2 + this.items.length; m.uniforms.uInk.value = t.opacity; this.items.push(t); this.engine.figure.add(mesh); this.place(t, at.point ? this.nearest(at.point) : at); return t;
   }
   place(t, at) { if (!at) return; t.at = { tri: at.tri, w: at.w }; this.lay(t); }
-  set(t, o) { if (o.size !== undefined) o.size = Math.max(LIMITS.min, Math.min(LIMITS.max, o.size)); Object.assign(t, o); if (o.opacity !== undefined) t.mesh.material.uniforms.uInk.value = t.opacity; if (o.size !== undefined || o.angle !== undefined || o.flip !== undefined) this.lay(t); this.engine.touch(); }
+  /** `size` is the width; the limits are for the longer side. */
+  set(t, o) { if (o.size !== undefined) { const k = Math.min(1, t.aspect); o.size = Math.max(LIMITS.min * k, Math.min(LIMITS.max * k, o.size)); } Object.assign(t, o); if (o.opacity !== undefined) t.mesh.material.uniforms.uInk.value = t.opacity; if (o.size !== undefined || o.angle !== undefined || o.flip !== undefined) this.lay(t); this.engine.touch(); }
   repaint(t, ink) { t.ink = ink; t.aspect = ink.width / ink.height; const old = t.mesh.material.uniforms.map.value, map = new T.CanvasTexture(ink); Object.assign(map, { colorSpace: "", anisotropy: 8, premultiplyAlpha: true, minFilter: T.LinearMipmapLinearFilter }); t.mesh.material.uniforms.map.value = map; old.dispose(); this.lay(t); }
   remove(t) { this.items = this.items.filter((x) => x !== t); this.engine.figure.remove(t.mesh); t.mesh.material.uniforms.map.value.dispose(); t.mesh.material.dispose(); this.drop(t.mesh.geometry); if (this.chosen === t) this.choose(null); this.items.forEach((x, i) => x.mesh.renderOrder = 2 + i); this.engine.touch(); }
   raise(t) { this.items = this.items.filter((x) => x !== t).concat(t); this.items.forEach((x, i) => x.mesh.renderOrder = 2 + i); this.engine.touch(); }

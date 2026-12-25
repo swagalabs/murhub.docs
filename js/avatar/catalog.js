@@ -26,7 +26,12 @@ export const DEFAULT_LOOK = {
   lips: null, gloss: false, blush: null, shadow: null, liner: false, nails: null, nailShape: "squoval", nailFinish: "gloss", nailLength: .15, top: true, bottom: true, cloth: "ink"
 };
 export const PRESETS = {
-  female: { height: 168, shape: { male: 0 }, hair: "long_waves", beard: "none", lashes: "natural", brows: "soft", top: true },
-  male: { height: 180, shape: { male: 1, muscle: .35 }, hair: "quiff", beard: "stubble", lashes: "none", brows: "thick", top: false, lips: null, blush: null, shadow: null, liner: false, nails: null, nailLength: 0 },
-  neutral: { height: 174, shape: { male: .5, bust: -1 }, hair: "crop", beard: "none", lashes: "natural", brows: "straight", top: true }
+  female: { height: 168, shape: { male: 0, weight: .4 }, hair: "long_waves", hairColor: "chestnut", beard: "none", lashes: "natural", brows: "soft", top: true },
+  male: { height: 180, shape: { male: 1, weight: .2, muscle: .35, neck: -.6 }, hair: "quiff", hairColor: "espresso", beard: "stubble", lashes: "none", brows: "thick", top: false, lips: null, blush: null, shadow: null, liner: false, nails: null, nailLength: 0 },
+  neutral: { height: 174, shape: { male: .5, weight: .2, bust: -1, neck: -.3 }, hair: "crop", hairColor: "honey", beard: "none", lashes: "natural", brows: "straight", top: true }
 };
+/* One tap to a figure close to yours; the measurements do the rest. */
+export const FIGURES = [
+  ["slim", "Slim", { weight: -.5 }], ["average", "Average", { weight: .5, muscle: .1 }], ["athletic", "Athletic", { weight: .3, muscle: .75, shoulders: .3, waist: -.3, glutes: .3 }], ["curvy", "Curvy", { weight: .8, bust: .5, waist: -.6, hips: .5, glutes: .7, legs: .3 }],
+  ["strong", "Strong", { weight: 1.1, muscle: 1, shoulders: .7, arms: .6, forearms: .4, legs: .4, neck: .4 }], ["soft", "Soft belly", { weight: 1, belly: .8, muscle: 0 }], ["full", "Full", { weight: 1.9 }], ["plus", "Plus size", { weight: 2.8, belly: .3 }]
+].map(([id, name, shape]) => ({ id, name, shape }));

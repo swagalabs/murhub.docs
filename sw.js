@@ -1,5 +1,5 @@
 /* Morfana beta — offline cache. Bump VERSION after every change so phones pick it up. */
-var VERSION = "morfana-beta-12";
+var VERSION = "morfana-beta-13";
 var FILES = [
 "./",
 "beta.html",
@@ -16,6 +16,7 @@ var FILES = [
 "js/beta-master.js",
 "js/beta-more.js",
 "css/beta-tryon.css",
+"js/beta-designs.js",
 "js/beta-tryon.js",
 "js/vendor/three.min.js",
 "js/avatar/catalog.js",
@@ -25,6 +26,7 @@ var FILES = [
 "js/avatar/materials.js",
 "js/avatar/model.js",
 "js/avatar/screen.js",
+"js/avatar/sizes.js",
 "js/avatar/store.js",
 "js/avatar/tattoo.js",
 "avatar/avatar.json",
@@ -37,6 +39,7 @@ var FILES = [
 "avatar/look/buzz.webp",
 "avatar/look/crop.webp",
 "avatar/look/curls_long.webp",
+"avatar/look/curls_short.webp",
 "avatar/look/female.webp",
 "avatar/look/lob.webp",
 "avatar/look/long_straight.webp",
@@ -45,6 +48,7 @@ var FILES = [
 "avatar/look/neutral.webp",
 "avatar/look/pixie.webp",
 "avatar/look/ponytail.webp",
+"avatar/look/quiff.webp",
 "avatar/look/side_part.webp",
 "avatar/look/slick.webp",
 "fonts/nunito-700.woff2",

@@ -93,3 +93,50 @@
 a.btn { text-decoration: none; }
 @media (max-height: 700px) and (max-width: 440px) { .av-body { height: 190px; } }
 @media (prefers-reduced-motion: reduce) { .av-load .blob { animation: none; } .av-stage canvas { transition: none; } }
+
+/* a real measurement next to its slider */
+.av-num { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 3px; width: 74px; height: 38px; padding: 0 9px 0 4px; border-radius: 13px; background: var(--soft); }
+.av-num:focus-within { box-shadow: 0 0 0 2px var(--p); }
+.av-row .av-num input { flex: 1; min-width: 0; width: 100%; height: 38px; padding: 0; border: 0; background: none; text-align: right; font: 800 16px Nunito, system-ui; font-variant-numeric: tabular-nums; color: var(--text); outline: none; cursor: text; user-select: text; -webkit-user-select: text; }
+.av-num small { font-size: 12px; font-weight: 700; color: var(--muted); }
+.av-chips .chip.soft:not(.on) { background: var(--soft); border-color: transparent; }
+.av-tools b small { display: block; font-family: inherit; font-weight: 700; font-size: 12.5px; color: var(--muted); }
+.av-flash button { overflow: hidden; }
+.av-flash button canvas { position: absolute; left: 12px; top: 5px; width: 57px; height: 57px; }
+.av-flash button small { position: absolute; left: 4px; right: 4px; bottom: 5px; font-size: 10.5px; font-weight: 800; line-height: 1.1; color: #7d6a60; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av-offer { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 11px 14px 11px 11px; border: 0; border-radius: 20px; background: var(--p); color: #fff; text-align: left; }
+.av-offer img { flex: none; width: 44px; height: 44px; border-radius: 15px; object-fit: cover; }
+.av-offer span { flex: 1; min-width: 0; }
+.av-offer b { display: block; font-family: Nunito, system-ui; font-weight: 800; font-size: 16px; line-height: 1.2; }
+.av-offer small { display: block; font-size: 12.5px; opacity: .92; }
+.av-offer em { font: 800 17px Nunito, system-ui; }
+
+/* designs on the artist's page and in the artist's own list; the paper stays light in both themes */
+.dz-lead { margin: 0 0 12px; }
+.dz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; }
+.dz { padding: 0; border: 0; background: none; text-align: left; animation: rise .35s backwards; }
+.dz-paper { display: block; position: relative; aspect-ratio: 1; border-radius: 22px; background: #fbf6f2; border: 1.5px solid var(--line); overflow: hidden; }
+.dz-paper canvas { position: absolute; inset: 9%; width: 82%; height: 82%; }
+.dz b { display: block; margin: 8px 2px 0; font-family: Nunito, system-ui; font-weight: 800; font-size: 15px; }
+.dz small { display: block; margin: 0 2px; font-size: 13px; color: var(--muted); }
+.dz:active .dz-paper { transform: scale(.97); }
+.dz-paper.big { max-width: 250px; margin: 0 auto; }
+.dz-drop { cursor: pointer; border: 1.5px dashed var(--p); max-width: 210px; }
+.dz-drop > span { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #c43f20; }
+.dz-drop > span[hidden], .dz-drop canvas[hidden] { display: none; }
+.dz-drop svg { width: 34px; height: 34px; }
+.dz-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0 16px; }
+.dz-form label { font-weight: 700; font-size: 13.5px; }
+.dz-form .wide { grid-column: 1 / -1; }
+.dz-form input { display: block; width: 100%; height: 48px; margin-top: 5px; padding: 0 14px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--bg); font: 600 16px Nunito, system-ui; color: var(--text); }
+.dz-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.dz-row .dz-paper { flex: none; width: 64px; border-radius: 16px; }
+.dz-row .grow { flex: 1; min-width: 0; }
+.dz-row b { display: block; font-weight: 700; font-size: 15px; }
+.dz-row small { display: block; font-size: 13px; color: var(--muted); }
+.dz-tg { flex: none; min-width: 48px; min-height: 44px; border: 0; background: none; padding: 0; display: grid; place-items: center; }
+.dz-more { display: flex; align-items: center; gap: 12px; width: 100%; margin: 14px 0 0; padding: 14px; border: 0; border-radius: 20px; background: var(--soft); text-align: left; font-size: 13.5px; color: var(--muted); }
+.dz-more span { flex: 1; }
+.dz-more b { display: block; font-family: Nunito, system-ui; font-weight: 800; font-size: 15.5px; color: var(--text); }
+.dz-more svg { flex: none; width: 24px; height: 24px; color: var(--p); }
+.dz-more svg:last-child { width: 18px; height: 18px; color: var(--muted); }

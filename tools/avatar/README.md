@@ -19,7 +19,9 @@ Run this in the repository folder and open <http://localhost:8000/beta.html>. In
 | `js/avatar/engine.js` | Scene, light, camera, idle motion, `setLook()`, `snapshot()` |
 | `js/avatar/model.js`, `materials.js`, `hair.js` | Body and sliders, skin and makeup, hair, lashes and nails |
 | `js/avatar/tattoo.js` | Reads a picture, removes the paper, lays it on the skin |
-| `js/avatar/flash.js` | Twelve tattoo designs drawn with code |
+| `js/avatar/sizes.js` | Measures the figure: height, chest, waist, hips, arms and legs in centimetres, weight in kilograms. Finds the slider position for a typed number |
+| `js/avatar/flash.js` | 23 tattoo designs drawn with code |
+| `js/beta-designs.js` | Artists' designs: which artist sells which one, the "Designs" tab, booking a design, the artist's upload screen |
 | `js/avatar/catalog.js` | Every colour, hairstyle and preset with its name. Start here to add a colour |
 | `js/avatar/store.js` | Saving on the device: `localStorage` and IndexedDB |
 | `avatar/` | Built files: the model, hairstyles, thumbnails. Don't edit by hand |
@@ -37,17 +39,22 @@ python hair.py ../../avatar            # a few seconds; always after build.py
 python view.py out.png front,face      # a quick look at the sculpt without a browser
 ```
 
-Hairstyles refer to points of the model by number, so run `hair.py` after every `build.py`.
+Hairstyles and beards refer to points of the model by number, so run `hair.py` after every `build.py`.
 
 - The lid curve is written in four places: `lids()` in `character.py`, `FACE` in `materials.js`, `lashGeometry` in `hair.js` and `lids` in `model.js`. Change them together.
 - `lab.html` shows the bare avatar. Use `lab` and `tat` in the console.
 - `thumbs.html` renders the pictures of `avatar/look/`, `flash.html` shows all tattoo designs.
+- A woman and a man have their own profiles in `character.py`, mixed by `male`. Weight and muscle look different on them, so `build.py` also writes corrections named `male*weight`, `male*muscle` and `male*bust`.
+- `sizes.js` measures at heights written for the resting figure. Check them after changing proportions.
 - After any change to files that the app loads, raise `VERSION` in `sw.js`.
 
 ## Limits
 
 - The figure is a smooth adult mannequin without intimate details. The screen opens from 18 years.
-- Tattoos: up to 12 at once, 2 to 45 cm wide. Uploads: PNG, JPEG or WebP up to 12 MB.
+- Tattoos: up to 12 at once, the longer side from 2 to 45 cm.
+- Weight is an estimate from the volume of the figure. Each measurement has a range that depends on the rest of the body; the screen says what it is.
+- Designs that artists upload stay in the browser they were uploaded in. There is no server behind the prototype.
+- Uploads: PNG, JPEG or WebP up to 12 MB.
 - Ink darkens the skin like real ink, so white ink doesn't show, and dark ink is subtle on dark skin.
 - WebGL 2 is required. Without it the screen says so.
 
