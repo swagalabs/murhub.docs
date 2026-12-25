@@ -15,6 +15,12 @@ async function fetchPack(name, base) {
 function ok(r) { if (!r.ok) throw new Error(r.url + " " + r.status); return r; }
 
 const PARENT = { root: null, spine: "root", chest: "spine", neck: "chest", head: "neck", armL: "chest", foreL: "armL", handL: "foreL", armR: "chest", foreR: "armR", handR: "foreR", legL: "root", legR: "root" };
+/** Add `k` of one stored change to the positions and normals. */
+function push(m, k, p, n) {
+  const I = m.i, A = m.p, B = m.n, s = m.scale * k, t = k / 63;
+  for (let j = 0, q = 0, l = I.length; j < l; j++, q += 3) { const o = 3 * I[j]; p[o] += A[q] * s; p[o + 1] += A[q + 1] * s; p[o + 2] += A[q + 2] * s; n[o] += B[q] * t; n[o + 1] += B[q + 1] * t; n[o + 2] += B[q + 2] * t; }
+}
+
 export class Body {
   static async load(base) { return new Body(await fetchPack("avatar", base)); }
 
@@ -24,7 +30,7 @@ export class Body {
     this.baseNormal = Float32Array.from(arrays.normal, (v) => v / 127);
     this.index = arrays.index;
     this.morphs = {};
-    for (const m of info.morphs) (this.morphs[m.name] = this.morphs[m.name] || []).push({ at: m.at, scale: m.scale, joints: Object.fromEntries(Object.entries(m.joints || {}).flatMap(([k, d]) => [[k, d], [k.replace(/L$/, "R"), [-d[0], d[1], d[2]]]])), i: arrays[m.key + ":i"], p: arrays[m.key + ":p"], n: arrays[m.key + ":n"] });
+    for (const m of info.morphs) (this.morphs[m.name] = this.morphs[m.name] || []).push({ at: m.at, scale: m.scale, joints: Object.fromEntries(Object.entries(m.joints || {}).flatMap(([k, d]) => [[k, d], [k.replace(/L$/, "R"), [-d[0], d[1], d[2]]]])), i: arrays[m.key + ":i"], p: Int16Array.from(arrays[m.key + ":p"]), n: arrays[m.key + ":n"] });
     this.position = Float32Array.from(this.base); this.normal = Float32Array.from(this.baseNormal);
 
     const g = this.geometry = new T.BufferGeometry();
@@ -64,19 +70,17 @@ export class Body {
   }
   /** Shape sliders: {name: value}, each -1..1 (0..1, or -1..3 for weight). `legLength` stretches the figure below the hips. */
   shape(values) {
-    const P = this.position, N = this.normal, J = this.joint = {}; P.set(this.base); N.set(this.baseNormal); for (const k of this.info.bones) J[k] = [...this.info.joints[k]];
-    for (const [m, k] of this.mix(values)) {
-      const s = m.scale * k, sn = k / 63; for (const b in m.joints) for (let c = 0; c < 3; c++) J[b][c] += m.joints[b][c] * k;
-      for (let j = 0, l = m.i.length; j < l; j++) {
-        const o = 3 * m.i[j], q = 3 * j;
-        P[o] += m.p[q] * s; P[o + 1] += m.p[q + 1] * s; P[o + 2] += m.p[q + 2] * s;
-        N[o] += m.n[q] * sn; N[o + 1] += m.n[q + 1] * sn; N[o + 2] += m.n[q + 2] * sn;
-      }
-    }
+    const P = this.position, N = this.normal, J = this.joint = {}, want = new Map(); for (const k of this.info.bones) J[k] = [...this.info.joints[k]];
+    for (const [m, k] of this.mix(values)) want.set(m, (want.get(m) || 0) + k);
+    // only what changed since the last time is added; now and then everything is summed up again, so rounding never builds up
+    if (!this.raw || ++this.raw.steps > 400) this.raw = { p: Float32Array.from(this.base), n: Float32Array.from(this.baseNormal), held: new Map(), steps: 0 };
+    const { p, n, held } = this.raw; for (const m of held.keys()) if (!want.has(m)) want.set(m, 0);
+    for (const [m, k] of want) { const d = k - (held.get(m) || 0); if (d) push(m, d, p, n); if (k) held.set(m, k); else held.delete(m); for (const b in m.joints) for (let c = 0; c < 3; c++) J[b][c] += m.joints[b][c] * k; }
+    P.set(p); N.set(n);
     const e = this.legs = .065 * (values.legLength || 0), up = (y) => this.stretch(y);
     if (e) { for (let i = 1; i < P.length; i += 3) { const y = P[i]; P[i] = y + up(y); if (y < .92) N[i] /= 1 + e * Math.min(1, (.92 - y) / .20); } for (const k in J) J[k][1] += up(J[k][1]); }
     this.lift = up(9);
-    for (let i = 0; i < N.length; i += 3) { const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l; }
+    for (let i = 0; i < N.length; i += 3) { const l = Math.sqrt(N[i] * N[i] + N[i + 1] * N[i + 1] + N[i + 2] * N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l; }
     this.info.bones.forEach((k, i) => { const p = PARENT[k], o = p ? J[p] : [0, 0, 0]; this.bones[k].position.set(J[k][0] - o[0], J[k][1] - o[1], J[k][2] - o[2]); this.skeleton.boneInverses[i].makeTranslation(-J[k][0], -J[k][1], -J[k][2]); });
     const g = this.geometry; g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
     for (const w of this.worn) this.follow(w);
@@ -101,13 +105,6 @@ export class Body {
     this.geometry.attributes.position.needsUpdate = true; for (const w of this.worn) if (w.lash) this.follow(w);
   }
 
-  /** How far the skin near a point has moved from the original shape. */
-  offset(ids, weights, at, out) {
-    out[0] = out[1] = out[2] = 0;
-    for (let k = 0; k < 3; k++) { const v = 3 * ids[3 * at + k], w = weights[3 * at + k]; for (let c = 0; c < 3; c++) out[c] += w * (this.position[v + c] - this.base[v + c]); }
-    return out;
-  }
-
   /** Attach a geometry with `bindId` / `bindWeight` arrays so that it moves with the skin. */
   wear(geometry, bindId, bindWeight) {
     if (geometry.attributes.skinIndex) return this.keep(geometry, bindId, bindWeight);
@@ -117,13 +114,20 @@ export class Body {
     return this.keep(geometry, bindId, bindWeight);
   }
   keep(geometry, bindId, bindWeight) {
-    const w = { geometry, bindId, bindWeight, rest: Float32Array.from(geometry.attributes.position.array) };
-    this.worn.push(w); this.follow(w); return w;
+    const n = bindId.length / 3, runs = [0], w = { geometry, bindId, bindWeight, rest: Float32Array.from(geometry.attributes.position.array) };
+    // a lock of hair hangs on one spot of the skin: its points move together
+    for (let i = 1; i < n; i++) for (let k = 0; k < 3; k++) if (bindId[3 * i + k] !== bindId[3 * i + k - 3] || bindWeight[3 * i + k] !== bindWeight[3 * i + k - 3]) { runs.push(i); break; }
+    runs.push(n); w.runs = Uint32Array.from(runs); w.moved = new Float32Array(3 * (runs.length - 1)); this.worn.push(w); this.follow(w); return w;
   }
   follow(w) {
-    const a = w.geometry.attributes.position, P = a.array, d = [0, 0, 0];
-    for (let i = 0, n = P.length / 3; i < n; i++) { this.offset(w.bindId, w.bindWeight, i, d); P[3 * i] = w.rest[3 * i] + d[0]; P[3 * i + 1] = w.rest[3 * i + 1] + d[1]; P[3 * i + 2] = w.rest[3 * i + 2] + d[2]; }
-    a.needsUpdate = true;
+    const a = w.geometry.attributes.position, P = a.array, R = w.rest, M = w.moved, S = this.position, B = this.base, I = w.bindId, W = w.bindWeight; let any = false;
+    for (let r = 0, l = w.runs.length - 1; r < l; r++) {
+      const m = 3 * r, q = 3 * w.runs[r], i = 3 * I[q], j = 3 * I[q + 1], k = 3 * I[q + 2], u = W[q], v = W[q + 1], t = W[q + 2];
+      const x = u * (S[i] - B[i]) + v * (S[j] - B[j]) + t * (S[k] - B[k]), y = u * (S[i + 1] - B[i + 1]) + v * (S[j + 1] - B[j + 1]) + t * (S[k + 1] - B[k + 1]), z = u * (S[i + 2] - B[i + 2]) + v * (S[j + 2] - B[j + 2]) + t * (S[k + 2] - B[k + 2]);
+      if (Math.abs(x - M[m]) + Math.abs(y - M[m + 1]) + Math.abs(z - M[m + 2]) < 1e-6) continue; any = true; M[m] = x; M[m + 1] = y; M[m + 2] = z;
+      for (let o = q, e = 3 * w.runs[r + 1]; o < e; o += 3) { P[o] = R[o] + x; P[o + 1] = R[o + 1] + y; P[o + 2] = R[o + 2] + z; }
+    }
+    if (any) a.needsUpdate = true;
   }
   drop(w) { this.worn = this.worn.filter((x) => x !== w); }
 

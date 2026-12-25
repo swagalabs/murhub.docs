@@ -27,7 +27,7 @@
   var drawn = {};
   function picture(d, px) {
     var id = d.flash + (px || 512); if (d.flash) return drawn[id] || (drawn[id] = import("./avatar/flash.js").then(function (m) { return m.drawFlash(d.flash, px || 512); }));
-    return import("./avatar/store.js").then(function (m) { return m.getPicture(d.file); });
+    return drawn[d.file] || (drawn[d.file] = Promise.all([import("./avatar/store.js"), import("./avatar/tattoo.js")]).then(function (m) { return m[0].getPicture(d.file).then(function (c) { return c && m[1].inkOf(c, { cut: d.cut }); }); }));
   }
   function fill(el) {
     $$("canvas[data-dz]", el).forEach(function (c) {

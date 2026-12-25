@@ -14,6 +14,7 @@ const PLACES = [["Upper arm", { at: [.205, 1.25, 0], h: .46, yaw: 72 }], ["Forea
 const SIZE = [["weight", "Weight", "kilos", -1, 3], ["bust", "Chest", "chest"], ["waist", "Waist", "waist"], ["hips", "Hips", "hips"]];
 const MORE = [["male", "Build", "", 0, 1], ["muscle", "Muscle", "", 0, 1], ["shoulders", "Shoulders"], ["belly", "Belly"], ["glutes", "Bum"], ["arms", "Upper arms", "arm"], ["forearms", "Forearms", "forearm"], ["legs", "Thighs", "thigh"], ["calves", "Calves", "calf"], ["neck", "Neck"], ["legLength", "Leg length"]];
 const TALL = [145, 205];
+const SPOTS = [.5, .62, .38, .72, .28, .82, .18].flatMap((v) => [.5, .57, .43, .64, .36].map((u) => [u, v]));
 const FACE = [["face_w", "Face width"], ["jaw", "Jaw"], ["chin", "Chin"], ["cheek", "Cheekbones"], ["eye_size", "Eye size"], ["eye_tilt", "Eye tilt"], ["nose_w", "Nose width"], ["nose_l", "Nose length"], ["nose_b", "Nose bridge"], ["lips", "Lip fullness"], ["mouth_w", "Mouth width"], ["ears", "Ears"]];
 const PEOPLE = [["female", "Woman"], ["male", "Man"], ["neutral", "Neutral"]];
 const UNDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
@@ -126,7 +127,9 @@ export async function mount(el, A, MF, wish) {
     if (busy) return; if (tattoos.items.length >= LIMITS.count) return A.toast("That's " + LIMITS.count + " tattoos. Remove one to add another.", "x"); busy = true;
     try {
       const ink = await paint(source, false); if (!ink) return A.toast("This picture looks empty. Try another one.", "x");
-      engine.settle(); let at = null; for (const [u, v] of [[.5, .5], [.5, .42], [.42, .5], [.58, .5], [.5, .62], [.5, .74], [.5, .28], [.36, .6], [.64, .6]]) { const p = tattoos.pickAt(u, v); if (p && !at) at = p; if (p && !tattoos.hit(p, .3)) { at = p; break; } }      // a free spot if there is one
+      engine.settle(); let at = null; let limb = null;
+      const apart = (p) => { const a = tattoos.point({ at: p }); return tattoos.items.every((t) => Math.hypot(...tattoos.point(t).map((x, k) => x - a[k])) * engine.scale > (long(t) + size) * .45); };
+      for (const [u, v] of SPOTS) { const p = tattoos.pickAt(u, v); if (!p) continue; if (!at) { at = p; limb = part(p).bone; } if (part(p).bone === limb && apart(p)) { at = p; break; } }      // the middle, or the nearest free spot on the same part of the body
       if (!at) { engine.setView(PLACES[0][1], true); at = tattoos.pickAt(.5, .5); } const t = tattoos.add(ink, at, { source, name, size: ink.width >= ink.height ? size : size * ink.width / ink.height }); if (!t) return; choose(t); commit();
     } finally { busy = false; }
   }
@@ -139,10 +142,20 @@ export async function mount(el, A, MF, wish) {
   function picture() {
     const t = tattoos.chosen, css = getComputedStyle(document.documentElement); tattoos.choose(null); const c = engine.snapshot(900, 1200, [css.getPropertyValue("--bg").trim() || "#fff9f6", css.getPropertyValue("--soft").trim() || "#ffe9e2"]); if (t) tattoos.choose(t); return c.toDataURL("image/jpeg", .9);
   }
+  const visible = (t) => { tattoos.posed = null; engine.aim(); const [u, v] = spot(t); return u > .1 && u < .9 && v > .08 && v < .92 && tattoos.hit(tattoos.pickAt(u, v)) === t; };
+  /** A picture that shows this tattoo: the current view if it is in it, otherwise the camera goes there. */
+  function pictureOf(t) {
+    if (t && !visible(t)) {
+      const P = engine.body.posed(), I = engine.body.index, v = [0, 1, 2].map((k) => { const q = 3 * I[t.at.tri + k]; return [P[q], P[q + 1], P[q + 2]]; }), a = v[1].map((x, c) => x - v[0][c]), b = v[2].map((x, c) => x - v[0][c]), g = engine.goal;
+      g.at.set(...v[0]); g.h = Math.max(.52, long(t) * 2.8); g.yaw = Math.atan2(a[1] * b[2] - a[2] * b[1], a[0] * b[1] - a[1] * b[0]); g.pitch = 0; engine.viewing = null; engine.settle();
+    }
+    return picture();
+  }
+  /** The vertex closest to a spot and the bone that moves it. */
+  function part(at) { const B = engine.body, v = B.index[at.tri + at.w.indexOf(Math.max(...at.w))], g = B.geometry.attributes; let k = 0; for (let c = 1; c < 4; c++) if (g.skinWeight.array[4 * v + c] > g.skinWeight.array[4 * v + k]) k = c; return { v, bone: B.info.bones[g.skinIndex.array[4 * v + k]] }; }
   /** Where on the body a tattoo is, in words an artist would use. */
   function where(t) {
-    const B = engine.body, v = B.index[t.at.tri + t.at.w.indexOf(Math.max(...t.at.w))], g = B.geometry.attributes; let k = 0; for (let c = 1; c < 4; c++) if (g.skinWeight.array[4 * v + c] > g.skinWeight.array[4 * v + k]) k = c;
-    const bone = B.info.bones[g.skinIndex.array[4 * v + k]], x = B.base[3 * v], y = B.base[3 * v + 1], front = B.baseNormal[3 * v + 2] > 0, s = x > 0 ? "left " : "right ", limb = bone.replace(/[LR]$/, "");
+    const B = engine.body, { v, bone } = part(t.at), x = B.base[3 * v], y = B.base[3 * v + 1], front = B.baseNormal[3 * v + 2] > 0, s = x > 0 ? "left " : "right ", limb = bone.replace(/[LR]$/, "");
     if (limb === "arm") return s + (y > 1.30 ? "shoulder" : "upper arm"); if (limb === "fore") return s + "forearm"; if (limb === "hand") return s + "hand"; if (/^(neck|head)$/.test(bone)) return front ? "neck" : "back of the neck";
     if (y < .10) return s + "foot"; if (y < .46) return s + (front ? "shin" : "calf"); if (y < .80) return s + "thigh"; const mid = Math.abs(x) < .03 ? "" : s;
     if (!front) return y > 1.12 ? mid + "upper back" : y > .98 ? mid + "lower back" : s + "buttock"; return Math.abs(B.baseNormal[3 * v]) > .75 ? s + (y > 1 ? "ribs" : "hip") : y > 1.18 ? mid + "chest" : y > .93 ? mid + "belly" : s + "hip";
@@ -154,12 +167,12 @@ export async function mount(el, A, MF, wish) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
   function book() {
-    const src = picture(), P = MF.PEOPLE, all = tattoos.items, mine = all.filter(design), once = mine.filter((t, i) => mine.findIndex((x) => x.source.design === t.source.design) === i), note = "Tried on my avatar: " + all.map(about).join("; ") + ".";
+    const all = tattoos.items, src = pictureOf(all.some(visible) ? null : all[all.length - 1]), P = MF.PEOPLE, mine = all.filter(design), once = mine.filter((t, i) => mine.findIndex((x) => x.source.design === t.source.design) === i), note = "Tried on my avatar: " + all.map(about).join("; ") + ".";
     const artists = (window.MFC ? window.MFC.MASTERS : []).filter((k) => P[k].cat && P[k].cat.indexOf("Tattoo") >= 0);
     const how = once.length ? once.map((t) => { const d = design(t); return `<button class="av-offer" data-take="${all.indexOf(t)}"><img src="${P[d.by].av}" alt="" width="44" height="44"><span><b>${esc(d.name)} by ${esc(P[d.by].short)}</b><small>${esc(where(t))}, about ${cm(t)}</small></span><em>€${d.price}</em></button>`; }).join("") : "";
     A.sheet(`<h2>${all.length ? "Take it to the artist" : "Your avatar"}</h2>${all.length ? '<p class="sub" style="margin:0 0 12px">This picture goes with your booking, so the artist sees the exact spot and size.</p>' : ""}<img class="av-shot" src="${src}" alt="Your avatar${all.length ? " with the tattoo" : ""}">${how}<div class="stack">${!how && all.length ? artists.slice(0, 1).map((k) => `<button class="btn" data-artist="${k}">Book with ${esc(P[k].short || P[k].name)}</button>`).join("") : ""}<button class="btn ghost" data-save>Save or share the picture</button></div>${!how && all.length && artists.length > 1 ? `<h3 class="av-cap">Or another artist</h3><div class="av-chips hscroll av-more">${artists.slice(1).map((k) => `<button class="chip sm" data-artist="${k}">${esc(P[k].short || P[k].name)}</button>`).join("")}</div>` : ""}`, (sh, close) => {
       sh.addEventListener("click", (e) => {
-        if (e.target.closest("[data-save]")) return give(src); const o = e.target.closest("[data-take]"); if (o) { close(); return D.book(design(all[+o.dataset.take]), { photo: src, note }); }
+        if (e.target.closest("[data-save]")) return give(src); const o = e.target.closest("[data-take]"); if (o) { const t = all[+o.dataset.take]; close(); return D.book(design(t), { photo: visible(t) ? src : pictureOf(t), note }); }
         const b = e.target.closest("[data-artist]"); if (!b) return; close(); const go = () => { const before = A.S.bk; A.startBooking(b.dataset.artist, null); if (A.S.bk && A.S.bk !== before) { A.S.bk.photos.push(src); A.S.bk.comment = note; } }; if (!A.needAuth("Sign up to book", go)) go();
       });
     });
