@@ -10,6 +10,7 @@
   }
   /* extra fictional clients and salon staff */
   P.austeja = { name: "Austėja", short: "Austėja", kind: "client", av: initials("A", "#c2410c"), minor: true };
+  P.denys = { name: "Denys", short: "Denys", kind: "client", av: P.me.av };
   P.greta = { name: "Greta", short: "Greta", kind: "client", av: initials("G", "#0f766e") };
   P.paulius = { name: "Paulius", short: "Paulius", kind: "client", av: initials("P", "#334155") };
   P.rasa = { name: "Rasa", short: "Rasa", kind: "master", cat: "Hair", area: "Antakalnis", av: initials("R", "#9a3412") };
@@ -37,12 +38,17 @@
         { id: "r2", t: "12:00", d: 40, c: "emilija", svc: "Blow-dry", st: "confirmed", price: 25, visits: 1 },
         { id: "r3", t: "16:00", d: 60, c: "austeja", svc: "Cut & blow-dry", st: "confirmed", price: 45, visits: 1 }
       ],
-      tomas: []
+      tomas: [],
+      lukas: [
+        { id: "l1", t: "10:30", d: 90, c: "ruta", svc: "Small tattoo", st: "confirmed", price: 120, note: "Inner wrist, as thin as possible.", visits: 1 },
+        { id: "l2", t: "14:00", d: 180, c: "paulius", svc: "Session, 3 hours", st: "confirmed", price: 150, note: "", visits: 4 }
+      ]
     },
     requests: [
       { id: "q1", c: "emilija", img: "media/nails-french.jpg", text: "Want this for Friday — dark & glossy", cat: "Nails", when: "Fri", dist: "1.2 km", offers: 5 },
       { id: "q2", c: "greta", img: "media/nails-chrome.jpg", text: "Chrome nails, short almond, this week", cat: "Nails", when: "This week", dist: "0.8 km", offers: 2 },
-      { id: "q3", c: "austeja", img: "media/nails-soft.jpg", text: "Soft lilac for my prom 💜", cat: "Nails", when: "Sat", dist: "2.4 km", offers: 1 }
+      { id: "q3", c: "austeja", img: "media/nails-soft.jpg", text: "Soft lilac for my prom 💜", cat: "Nails", when: "Sat", dist: "2.4 km", offers: 1 },
+      { id: "q4", c: "greta", img: "media/tattoo-flower.jpg", text: "Fine-line peony on the shoulder, about 10 cm", cat: "Tattoo", when: "January", dist: "1.6 km", offers: 2 }
     ],
     clients: [["kotryna", 6, "Today", 0], ["emilija", 2, "3 Nov", 0], ["paulius", 3, "14 Nov", 1], ["ruta", 0, "New", 0], ["greta", 0, "New", 0], ["austeja", 1, "28 Oct", 0]],
     stats: { bookings: 38, newClients: 9, earned: 1240, views: "1.8k", months: [["Jul", 620], ["Aug", 780], ["Sep", 910], ["Oct", 1060], ["Nov", 1180], ["Dec", 1240]] },
@@ -51,8 +57,10 @@
   };
   S.m = M;
   S.as = S.as || "client";
-  function me() { return S.as === "salon" ? "gija" : "ieva"; }
-  function staff() { return S.as === "salon" ? ["ieva", "gabija", "rasa", "tomas"] : ["ieva"]; }
+  function me() { return S.as === "salon" ? "gija" : S.mk || "ieva"; }
+  function mine() { return S.as === "salon" ? "ieva" : me(); }
+  function staff() { return S.as === "salon" ? ["ieva", "gabija", "rasa", "tomas"] : [me()]; }
+  function on(a) { return a.day ? A.dayLabel(a.day) : "Today"; }
   function toMin(t) { var p = t.split(":"); return +p[0] * 60 + +p[1]; }
   function fromMin(m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
   function avHtml(k, size) { var m = P[k]; return '<img class="av' + (m.kind === "salon" ? " salon" : "") + '" src="' + m.av + '" alt="" style="width:' + size + "px;height:" + size + 'px">'; }
@@ -95,24 +103,29 @@
   };
 
   /* ---------- mode switch ---------- */
-  function switchTo(as) {
-    S.as = as;
+  function switchTo(as, who) {
+    S.as = as; S.mk = who || null; M.day = 0; S.mdraft = null;
     if (!S.user) S.user = { name: "Denys", via: "demo" };
     document.querySelectorAll(".deck [data-set=as]").forEach(function (b) { b.classList.toggle("on", b.dataset.v === as); });
     if (as === "client") { go("profile", {}, "root"); A.toast("Client mode", "user"); return; }
     go(as === "salon" ? "team" : "mcal", {}, "root");
-    A.toast(as === "salon" ? "Salon mode · Studio Gija" : "Master mode · Ieva Nails", "swap");
+    A.toast(as === "salon" ? "Salon mode · Studio Gija" : "Master mode · " + P[me()].name, "swap");
   }
-  window.MFM.switchTo = switchTo;
+  window.MFM.switchTo = switchTo; window.MFM.me = me;
+  /* a client's booking arrives in the artist's calendar as a request */
+  window.MFM.receive = function (bk, nb, tt) {
+    var l = M.agenda[bk.master]; if (!l) return;
+    l.push({ id: "c" + Date.now(), day: bk.day || 0, t: bk.time, d: tt.min || 60, c: "denys", svc: nb.services, st: tt.auto ? "confirmed" : "pending", price: tt.sum, note: bk.comment, visits: 0, isNew: true, ref: bk.photos[0], booking: nb });
+  };
   function switchSheet() {
     A.sheet('<h2>Switch account</h2><p class="sub" style="margin:0">One login, different roles.</p><div class="choices" style="margin-top:14px">' +
-      [["client", P.me.av, "Denys", "Client — feed, bookings, boards"], ["master", P.ieva.av, "Ieva Nails", "Master — calendar, requests, clients"], ["salon", P.gija.av, "Studio Gija", "Salon — team calendar and bookings"]].map(function (x) {
-        return '<button class="choice slim' + ((S.as || "client") === x[0] ? " on" : "") + '" data-as="' + x[0] + '"><img class="av" src="' + x[1] + '" alt="" style="width:44px;height:44px' + (x[0] === "salon" ? ";box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--s2)" : "") + '"><span><b>' + x[2] + "</b><span>" + x[3] + "</span></span></button>";
+      [["client", P.me.av, "Denys", "Client — feed, bookings, boards"], ["master", P.ieva.av, "Ieva Nails", "Master — calendar, requests, clients"], ["ink", P.lukas.av, "Lukas Ink", "Tattoo artist — designs for try-on, requests"], ["salon", P.gija.av, "Studio Gija", "Salon — team calendar and bookings"]].map(function (x) {
+        return '<button class="choice slim' + ((S.mk ? "ink" : S.as || "client") === x[0] ? " on" : "") + '" data-as="' + x[0] + '"><img class="av" src="' + x[1] + '" alt="" style="width:44px;height:44px' + (x[0] === "salon" ? ";box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--s2)" : "") + '"><span><b>' + x[2] + "</b><span>" + x[3] + "</span></span></button>";
       }).join("") + '<button class="choice slim" data-as="new"><span class="ic">' + icon("plus") + "</span><span><b>Become a master</b><span>Set up a profile in 3 minutes</span></span></button></div>",
       function (sh, close) {
         sh.addEventListener("click", function (e) {
           var b = e.target.closest("[data-as]"); if (!b) return; close();
-          setTimeout(function () { if (b.dataset.as === "new") go("msetup"); else switchTo(b.dataset.as); }, 230);
+          setTimeout(function () { if (b.dataset.as === "new") go("msetup"); else if (b.dataset.as === "ink") switchTo("master", "lukas"); else switchTo(b.dataset.as); }, 230);
         });
       });
   }
@@ -123,8 +136,8 @@
     html: function () {
       var body;
       if (S.mfTab === "Requests") {
-        body = '<div class="pad"><p class="small" style="margin:0 0 12px">Clients near you who posted “Want this” in nails. Make an offer with a price and a free slot.</p>' +
-          M.requests.map(function (r, i) {
+        body = '<div class="pad"><p class="small" style="margin:0 0 12px">Clients near you who posted “Want this” in ' + P[mine()].cat.toLowerCase() + '. Make an offer with a price and a free slot.</p>' +
+          M.requests.filter(function (r) { return r.cat === P[mine()].cat; }).map(function (r, i) {
             var c = P[r.c], sent = M.offered[r.id];
             return '<div class="req" style="animation-delay:' + i * 60 + 'ms"><img class="rimg" src="' + r.img + '" alt="" data-open="' + (r.id === "q1" ? "p5" : "") + '">' +
               '<div class="rb"><div class="rh">' + avHtml(r.c, 26) + "<b>" + esc(c.name) + "</b>" + (c.minor ? '<em class="state off">14–17</em>' : "") + "<small>" + r.dist + "</small></div>" +
@@ -134,7 +147,7 @@
                 '<button class="btn slim" data-act="m-offer-req" data-r="' + r.id + '">Make an offer</button>') + "</div></div>";
           }).join("") + "</div>";
       } else {
-        var list = MF.POSTS.filter(function (p) { return S.mfTab === "For you" ? p.cat === "Nails" || p.by === "ieva" : ["mei", "gabija"].indexOf(p.by) >= 0; });
+        var list = MF.POSTS.filter(function (p) { return S.mfTab === "For you" ? p.cat === P[mine()].cat || p.by === me() : (S.mk ? ["ugne", "inkhaus"] : ["mei", "gabija"]).indexOf(p.by) >= 0; });
         body = '<div class="masonry">' + list.map(A.postCard).join("") + "</div>";
       }
       return '<div class="apphead"><div class="lockup"><span data-mark="28"></span>' + A.NAME + '</div><span class="grow"></span>' + headBtns() + "</div>" +
@@ -155,14 +168,14 @@
     return day > 0 ? ["10:00", "11:30", "14:00", "16:00", "17:30"] : out.slice(0, 6);
   }
   function offerSheet(title, sub, onSend, preset) {
-    var svc = MF.SERVICES[me() === "gija" ? "gija" : "ieva"], st = { s: preset && preset.s || svc[0][0], day: preset && preset.day !== undefined ? preset.day : 1, t: null };
+    var svc = MF.SERVICES[me()], st = { s: preset && preset.s || svc[0][0], day: preset && preset.day !== undefined ? preset.day : 1, t: null };
     function render(sh) {
       var sv = svc.filter(function (x) { return x[0] === st.s; })[0];
       $(".osheet", sh).innerHTML = '<h3 class="lbl">Service</h3><div class="chips">' + svc.map(function (x) {
         return '<button class="chip sm' + (x[0] === st.s ? " on" : "") + '" data-os="' + x[0] + '">' + x[1] + "</button>";
       }).join("") + '</div><h3 class="lbl">Day</h3><div class="chips">' + [0, 1, 2, 3, 4, 5].map(function (i) {
         return '<button class="chip sm' + (i === st.day ? " on" : "") + '" data-od="' + i + '">' + A.dayLabel(i) + "</button>";
-      }).join("") + '</div><h3 class="lbl">Free time</h3><div class="slots">' + freeSlots("ieva", st.day).map(function (t) {
+      }).join("") + '</div><h3 class="lbl">Free time</h3><div class="slots">' + freeSlots(mine(), st.day).map(function (t) {
         return '<button class="slot' + (st.t === t ? " on" : "") + '" data-ot="' + t + '">' + t + "</button>";
       }).join("") + '</div><div class="sumcard" style="margin-top:14px"><div class="row2" style="border:0;padding:0"><span class="small">Price</span><b>' + A.money(sv[3], sv[4]) + " · " + A.dur(sv[2]) + "</b></div></div>" +
         '<div style="height:14px"></div><button class="btn" data-osend' + (st.t ? "" : " disabled") + ">Send offer</button>";
@@ -188,7 +201,7 @@
   SC.mcal = {
     html: function () {
       var who = staff(), day = M.day, items = [];
-      who.forEach(function (k) { (day === 0 ? M.agenda[k] || [] : []).forEach(function (a) { items.push(a); }); });
+      who.forEach(function (k) { (M.agenda[k] || []).forEach(function (a) { if ((a.day || 0) === day) items.push(a); }); });
       var visits = items.filter(function (a) { return !a.brk && a.st !== "cancelled"; });
       var sum = visits.reduce(function (s, a) { return s + (a.st === "confirmed" || a.st === "done" ? a.price : 0); }, 0);
       var strip = "";
@@ -197,7 +210,7 @@
         strip += '<button class="day' + (i === day ? " on" : "") + '" data-mday="' + i + '"><small>' + (i === 0 ? "Today" : A.DOW[d.getDay()]) + "</small><b>" + d.getDate() + "</b><i></i></button>";
       }
       var pend = pending();
-      var timeline = S.as === "salon" ? salonGrid(day) : dayTimeline("ieva", day);
+      var timeline = S.as === "salon" ? salonGrid(day) : dayTimeline(mine(), day);
       return '<div class="apphead"><h1 class="title" style="margin:0;font-size:28px">' + (day === 0 ? "Today" : A.dayLabel(day)) + '</h1><span class="grow"></span>' + headBtns() + "</div>" +
         '<div class="days hscroll">' + strip + "</div>" +
         '<div class="scroll">' +
@@ -216,13 +229,13 @@
   };
   var PX = 1.3; /* pixels per minute */
   function dayTimeline(k, day) {
-    var start = 9 * 60, end = 20 * 60, list = day === 0 ? (M.agenda[k] || []) : [];
+    var start = 9 * 60, end = 20 * 60, list = (M.agenda[k] || []).filter(function (a) { return (a.day || 0) === day; });
     var hours = "", blocks = "";
     for (var h = 9; h <= 20; h++) hours += '<div class="hr" style="top:' + (h * 60 - start) * PX + 'px"><small>' + String(h).padStart(2, "0") + ":00</small></div>";
     list.forEach(function (a) { blocks += apptBlock(a, (toMin(a.t) - start) * PX, a.d * PX); });
     /* free gaps */
     var busy = list.map(function (a) { return [toMin(a.t), toMin(a.t) + a.d]; }).sort(function (x, y) { return x[0] - y[0]; }), cur = 10 * 60;
-    if (day > 0) busy = [[13 * 60, 13 * 60 + 30]];
+    if (day > 0) busy = busy.concat([[13 * 60, 13 * 60 + 30]]).sort(function (x, y) { return x[0] - y[0]; });
     busy.concat([[19 * 60, 19 * 60]]).forEach(function (b) {
       if (b[0] - cur >= 30) blocks += '<button class="free" data-free="' + fromMin(cur) + '" style="top:' + ((cur - start) * PX + 3) + "px;height:" + ((b[0] - cur) * PX - 6) + 'px">' + icon("plus") + "Free " + fromMin(cur) + "–" + fromMin(b[0]) + "</button>";
       cur = Math.max(cur, b[1]);
@@ -257,7 +270,7 @@
         var a = x.a, c = P[a.c];
         return '<div class="sumcard left" style="animation:rise .35s ' + i * 60 + 'ms both"><div class="bk-who" style="margin:0">' + avHtml(a.c, 40) + "<span><b>" + esc(c.name) + "</b>" + (a.isNew ? "New client" : a.visits + " visits") + "</span>" +
           (S.as === "salon" ? '<em class="state off">' + esc(P[x.k].short) + "</em>" : "") + "</div>" +
-          "<div><span class=\"small\">When</span><b>Today, " + a.t + " · " + A.dur(a.d) + "</b></div><div><span class=\"small\">Service</span><b>" + esc(a.svc) + " · €" + a.price + "</b></div>" +
+          "<div><span class=\"small\">When</span><b>" + on(a) + ", " + a.t + " · " + A.dur(a.d) + "</b></div><div><span class=\"small\">Service</span><b>" + esc(a.svc) + " · €" + a.price + "</b></div>" +
           (a.note ? '<div><span class="small">Note</span><b>' + esc(a.note) + "</b></div>" : "") + (a.ref ? '<img class="refimg" src="' + a.ref + '" alt="">' : "") +
           '<div class="grid2" style="margin:0"><button class="btn ghost" data-act="m-decline" data-id="' + a.id + '">Decline</button><button class="btn" data-act="m-accept" data-id="' + a.id + '">Confirm</button></div></div>';
       }).join("") : '<div class="empty"><div class="blob">' + icon("check") + "</div><h2>All confirmed</h2><p>New requests will appear here and in notifications.</p></div>") + "</div>";
@@ -269,7 +282,7 @@
       var x = findAppt(q.id), a = x.a, c = P[a.c];
       var st = { confirmed: ["ok", "Confirmed"], pending: ["wait", "To confirm"], cancelled: ["off", "Cancelled"], noshow: ["off", "No-show"], done: ["ok", "Done"] }[a.st];
       return bar("Visit") + '<div class="scroll pad">' +
-        '<div class="bk-hero"><em class="state ' + st[0] + '">' + st[1] + "</em><h1 class=\"title\" style=\"font-size:28px;margin:10px 0 2px\">Today, " + a.t + '</h1><p class="sub" style="margin:0">' + esc(a.svc) + " · " + A.dur(a.d) + (S.as === "salon" ? " · " + esc(P[x.k].name) : "") + "</p></div>" +
+        '<div class="bk-hero"><em class="state ' + st[0] + '">' + st[1] + "</em><h1 class=\"title\" style=\"font-size:28px;margin:10px 0 2px\">" + on(a) + ", " + a.t + '</h1><p class="sub" style="margin:0">' + esc(a.svc) + " · " + A.dur(a.d) + (S.as === "salon" ? " · " + esc(P[x.k].name) : "") + "</p></div>" +
         '<div class="mcard" style="cursor:default">' + avHtml(a.c, 48) + '<span class="grow"><b>' + esc(c.name) + (c.minor ? ' <em class="state off" style="vertical-align:middle">14–17</em>' : "") + "</b><small>" +
         (a.isNew ? "New client via " + A.NAME + " · 10% fee on this visit" : a.visits + " visits · last on 14 Nov") + "</small></span></div>" +
         (a.note ? '<h3 class="lbl">Client’s note</h3><div class="cm"><p style="border-radius:16px">' + esc(a.note) + "</p></div>" : "") +
@@ -285,7 +298,7 @@
   };
 
   function addBookingSheet(time) {
-    var svc = MF.SERVICES.ieva, st = { c: "kotryna", s: svc[0][0], t: time || "15:30" };
+    var svc = MF.SERVICES[mine()], st = { c: "kotryna", s: svc[0][0], t: time || "15:30" };
     function render(sh) {
       $(".ab-body", sh).innerHTML = '<h3 class="lbl">Client</h3><div class="chips">' + M.clients.map(function (x) {
         return '<button class="chip sm tagm' + (st.c === x[0] ? " on" : "") + '" data-abc="' + x[0] + '"><img class="av" src="' + P[x[0]].av + '" alt="">' + esc(P[x[0]].name) + "</button>";
@@ -306,7 +319,7 @@
         if (b.dataset.abgo !== undefined) {
           var sv = svc.filter(function (x) { return x[0] === st.s; })[0]; close();
           var id = "n" + Date.now();
-          M.agenda.ieva.push({ id: id, t: st.t, d: sv[2], c: st.c, svc: sv[1], st: "pending", price: sv[3], note: "Added by you", visits: 1 });
+          M.agenda[mine()].push({ id: id, t: st.t, d: sv[2], c: st.c, svc: sv[1], st: "pending", price: sv[3], note: "Added by you", visits: 1 });
           sendOffer(st.c, sv, 0, st.t, id);
           return setTimeout(function () { M.day = 0; go("mcal", {}, "root"); A.toast("Sent to " + P[st.c].short + " — waiting for confirmation", "send"); }, 250);
         }
@@ -326,7 +339,7 @@
     }, 4500);
   }
   function postSlots() {
-    var p = { id: "u" + Date.now(), by: "ieva", type: "text", cat: "Nails", color: "p", kind: "Free slots", text: "Free today: 15:30 and 19:00 ✨ Tap to book", replies: 0 };
+    var p = { id: "u" + Date.now(), by: mine(), type: "text", cat: P[mine()].cat, color: "p", kind: "Free slots", text: "Free today: 15:30 and 19:00 ✨ Tap to book", replies: 0 };
     MF.POSTS.unshift(p); S.mfTab = "For you"; go(S.as === "salon" ? "team" : "mfeed", {}, "root");
     setTimeout(function () { A.toast("Posted to your followers and Nearby", "check"); }, 300);
   }
@@ -334,13 +347,13 @@
   /* ---------- new work ---------- */
   SC.mwork = {
     html: function () {
-      S.mdraft = S.mdraft || { type: "Work", img: "media/nails-soft.jpg", text: "", svc: "s1", promote: false };
+      S.mdraft = S.mdraft || { type: "Work", img: S.mk ? "media/tattoo-flower.jpg" : "media/nails-soft.jpg", text: "", svc: "s1", promote: false };
       return '<div class="topbar"><button class="iconbtn" data-act="back" aria-label="Close">' + icon("x") + '</button><b class="grow tb-title">New work</b><button class="pill" data-act="m-publish">Post</button></div>' +
-        '<div class="scroll pad"><div class="seg-tabs">' + ["Work", "Before & after", "Update"].map(function (t) { return '<button data-mt="' + t + '" class="' + (S.mdraft.type === t ? "on" : "") + '">' + t + "</button>"; }).join("") +
+        '<div class="scroll pad"><div class="seg-tabs">' + (S.mk ? ["Work", "Update"] : ["Work", "Before & after", "Update"]).map(function (t) { return '<button data-mt="' + t + '" class="' + (S.mdraft.type === t ? "on" : "") + '">' + t + "</button>"; }).join("") +
         '</div><div id="mw"></div><div style="height:30px"></div></div>';
     },
     mount: function (el) {
-      var pics = ["nails-soft.jpg", "nails-red.jpg", "nails-detail.jpg", "nails-hands.jpg", "nails-french.jpg", "nails-chrome.jpg"];
+      var pics = S.mk ? ["tattoo-flower.jpg", "tattoo-arm.jpg", "tattoo-black.jpg", "tattoo-back.jpg"] : ["nails-soft.jpg", "nails-red.jpg", "nails-detail.jpg", "nails-hands.jpg", "nails-french.jpg", "nails-chrome.jpg"];
       function render() {
         var d = S.mdraft;
         if (window.MF_SETTLE) MF_SETTLE("#mw", el);
@@ -350,9 +363,9 @@
             pics.map(function (f) { return '<button class="gpick' + (d.img === "media/" + f ? " on" : "") + '" data-mpic="media/' + f + '"><img src="media/' + f + '" alt=""></button>'; }).join("") + "</div>") +
           '<textarea id="mwt" rows="2" placeholder="Describe the work — shape, colour, technique">' + esc(d.text) + "</textarea>") +
           '<h3 class="lbl">Link to a service</h3><p class="small" style="margin:-4px 2px 10px">Clients tap Book on this post and land right on this service.</p><div class="chips">' +
-          MF.SERVICES.ieva.map(function (s) { return '<button class="chip sm' + (d.svc === s[0] ? " on" : "") + '" data-msvc="' + s[0] + '">' + s[1] + " · " + A.money(s[3], s[4]) + "</button>"; }).join("") + "</div>" +
+          MF.SERVICES[mine()].map(function (s) { return '<button class="chip sm' + (d.svc === s[0] ? " on" : "") + '" data-msvc="' + s[0] + '">' + s[1] + " · " + A.money(s[3], s[4]) + "</button>"; }).join("") + "</div>" +
           '<div class="sgroup" style="margin-top:18px"><button class="srow" data-mpromo><span class="grow"><b>Promote this post</b><small>Shown higher in Nearby for 3 days · Pro</small></span><i class="tg' + (d.promote ? " on" : "") + '"></i></button></div>' +
-          '<div class="note" style="margin-top:12px">' + icon("sparkle") + "<span>AI suggests tags automatically: Nails · Minimal · Gel. You can edit them later.</span></div>";
+          '<div class="note" style="margin-top:12px">' + icon("sparkle") + "<span>AI suggests tags automatically: " + (S.mk ? "Tattoo · Fine line · Botanical" : "Nails · Minimal · Gel") + ". You can edit them later.</span></div>";
         var t = $("#mwt", el); t.addEventListener("input", function () { S.mdraft.text = t.value; });
         var f = $("input[type=file]", el); if (f) f.addEventListener("change", function () { if (this.files[0]) { S.mdraft.img = URL.createObjectURL(this.files[0]); render(); } });
       }
@@ -401,6 +414,7 @@
       var menu = [["mservices", "scissors", "Services & prices", MF.SERVICES[k].length + " services"], ["mschedule", "clock", "Schedule", "Mon–Sat · breaks · days off"],
         ["mclients", "users", "Clients", M.clients.length + " clients"], ["mimport", "insta", "Import from Instagram", "Bring your best work in"]];
       if (S.as === "salon") menu.splice(2, 0, ["team", "users", "Team", "4 masters"]);
+      if (S.mk) { menu.pop(); menu.unshift(["mdesigns", "brush", "Designs for try-on", MFD.list(k).length + " designs clients can try on their avatar"]); }
       return '<div class="apphead"><h1 class="title" style="margin:0;font-size:28px">Profile</h1><span class="grow"></span><button class="iconbtn" data-act="share" aria-label="Share profile">' + icon("share") + '</button><button class="iconbtn" data-go="settings" aria-label="Settings">' + icon("sliders") + "</button></div>" +
         '<div class="scroll pad"><div class="me-card">' + avHtml(k, 72) + '<span class="grow"><b>' + esc(m.name) + ' <i class="verif">' + icon("check", ' stroke-width="3"') + "</i></b><small>" + esc(m.cat) + " · " + esc(m.area) + "</small>" +
         '<span class="pst">Verified by the ' + A.NAME + " team</span></span></div>" +
@@ -523,7 +537,7 @@
         go("mfeed", {}, "fade"); A.toast("Offer sent to " + c.short, "send");
       }, { day: 4 });
     },
-    "m-accept": function (t) { var x = findAppt(t.dataset.id); x.a.st = "confirmed"; A.toast("Confirmed — " + P[x.a.c].short + " gets a notification", "check"); A.back(); },
+    "m-accept": function (t) { var x = findAppt(t.dataset.id); x.a.st = "confirmed"; if (x.a.booking) x.a.booking.status = "confirmed"; A.toast("Confirmed — " + P[x.a.c].short + " gets a notification", "check"); A.back(); },
     "m-decline": function (t) {
       var x = findAppt(t.dataset.id);
       A.sheet("<h2>Decline this booking?</h2><p class=\"sub\">" + esc(P[x.a.c].name) + " · " + x.a.t + '</p><div class="chips">' + ["Fully booked", "Can’t do this style", "I’m off that day"].map(function (r, i) {
@@ -539,9 +553,9 @@
     "m-done": function (t) { var x = findAppt(t.dataset.id); x.a.st = "done"; A.toast("Done! " + P[x.a.c].short + " will be asked for a review", "star"); go("mappt", { id: x.a.id }, "fade"); },
     "m-publish": function () {
       var d = S.mdraft, k = me();
-      var p = d.type === "Update" ? { id: "u" + Date.now(), by: k, type: "text", cat: "Nails", color: "p", kind: "Update", text: d.text || "New slots this week ✨", replies: 0 } :
+      var p = d.type === "Update" ? { id: "u" + Date.now(), by: k, type: "text", cat: P[mine()].cat, color: "p", kind: "Update", text: d.text || "New slots this week ✨", replies: 0 } :
         d.type === "Before & after" ? { id: "u" + Date.now(), by: k, type: "ba", cat: "Nails", style: "Natural", before: "media/nails-before.jpg", after: "media/nails-after.jpg", title: d.text || "Before & after", price: "€30", likes: 0 } :
-        { id: "u" + Date.now(), by: k, type: "work", cat: "Nails", style: "Minimal", img: d.img, title: d.text || "New work", price: "from €35", likes: 0 };
+        { id: "u" + Date.now(), by: k, type: "work", cat: P[mine()].cat, style: S.mk ? "Fine line" : "Minimal", img: d.img, title: d.text || "New work", price: S.mk ? "from €120" : "from €35", likes: 0 };
       MF.POSTS.unshift(p); S.mdraft = null; S.mfTab = "For you";
       go(S.as === "salon" ? "team" : "mfeed", {}, "root"); setTimeout(function () { A.toast(d.promote ? "Posted and promoted for 3 days" : "Posted!", "check"); }, 300);
     },

@@ -10,12 +10,12 @@ float vnoise(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
 `;
 /* Same curves as character.py: lids() and the lip outline. */
 const FACE = `
-uniform vec3 uEye; uniform vec2 uMouth;
+uniform vec4 uEye; uniform vec2 uMouth;
 vec2 lids(float x){ float hw=.0181; float t=clamp(x/hw,-1.,1.); float a=1.-t*t; float tilt=.0021*t;
-  return vec2(.0089*pow(a,.62)*(1.+.1*t)+tilt, -.0055*pow(a,.75)*(1.+.16*t)+tilt); }
+  return vec2(.0079*pow(a,.62)*(1.+.1*t)+tilt, -.0055*pow(a,.75)*(1.+.16*t)+tilt); }
 float lipMask(vec3 r){ float x=abs(r.x), t=x/uMouth.y, y=r.y-uMouth.x; if(r.z<.045||t>1.15) return 0.; float q=min(t,1.);
-  float up=mix(.0108,.0030,pow(q,1.7))-.0016*exp(-pow(x/.0026,2.));
-  float lo=mix(-.0126,.0002,pow(q,2.3)); float e=.0007;
+  float up=mix(.0110,.0038,pow(q,1.7))-.0016*exp(-pow(x/.0026,2.));
+  float lo=mix(-.0130,.0011,pow(q,2.3)); float e=.0007;
   return smoothstep(up+e,up-e,y)*smoothstep(lo-e,lo+e,y)*smoothstep(1.06,.98,t); }
 float spot(vec3 r, vec3 c, vec3 s){ vec3 q=(vec3(abs(r.x),r.yz)-c)/s; return exp(-dot(q,q)); }
 `;
@@ -45,17 +45,21 @@ function patch(m, uniforms, { vertexPars = "", vertex = "", pars = "", color = "
 
 export function skinMaterial(info) {
   const u = {
-    uEye: { value: new T.Vector3(...info.eye.centre) }, uMouth: { value: new T.Vector2(info.mouth.y, info.mouth.hw) },
+    uEye: { value: new T.Vector4(...info.eye.centre, info.eye.k) }, uMouth: { value: new T.Vector2(info.mouth.y, info.mouth.hw) },
     uNostril: { value: new T.Vector3(.0047, 1.5300, .0838) }, uSkin: { value: lin("#e8b697") }, uWarm: { value: lin("#c9705a") }, uLip: { value: lin("#c4776a") }, uLipA: { value: .55 }, uLipGloss: { value: .35 },
     uBlush: { value: lin("#e0705f") }, uBlushA: { value: .25 }, uShadow: { value: lin("#8a5a4a") }, uShadowA: { value: 0 }, uLiner: { value: 0 }, uFreckles: { value: 0 },
-    uBrow: { value: lin("#3a2418") }, uBrowA: { value: 1 }, uBrowShape: { value: new T.Vector4(0, 0, 1, 1) }, uScalp: { value: 0 }, uScalpColor: { value: lin("#2a1a12") }
+    uBrow: { value: lin("#3a2418") }, uBrowA: { value: 1 }, uBrowShape: { value: new T.Vector4(0, 0, 1, 1) }, uScalp: { value: 0 }, uBeard: { value: 0 }, uLash: { value: 0 }, uScalpColor: { value: lin("#2a1a12") }
   };
   const m = new T.MeshPhysicalMaterial({ roughness: .52, sheen: .18, sheenRoughness: .45, sheenColor: lin("#ffd9c4"), specularIntensity: .75 });
   return patch(m, u, {
     soft: true,
     pars: FACE + `
-uniform vec3 uNostril, uSkin, uWarm, uLip, uBlush, uShadow, uBrow, uScalpColor; uniform float uLipA, uLipGloss, uBlushA, uShadowA, uLiner, uFreckles, uBrowA, uScalp; uniform vec4 uBrowShape;
+uniform vec3 uNostril, uSkin, uWarm, uLip, uBlush, uShadow, uBrow, uScalpColor; uniform float uLipA, uLipGloss, uBlushA, uShadowA, uLiner, uFreckles, uBrowA, uScalp, uBeard, uLash; uniform vec4 uBrowShape;
 float gLip, gShadow;
+/* Same outline as chin() in hair.py: x is the beard, y the moustache. */
+vec2 beard(vec3 r){ float ax=abs(r.x), e=.0035; float lip=smoothstep(.92,1.12,pow(r.x/.0275,2.)+pow((r.y-1.5030)/.0132,2.));
+  float top=1.5075+.95*max(ax-.0290,0.), low=1.4540+.55*max(.035-r.z,0.); float jaw=smoothstep(top+e,top-e*2.,r.y)*smoothstep(low-e,low+e*2.,r.y)*smoothstep(-.012,.004,r.z);
+  float lash=smoothstep(1.5110,1.5140,r.y)*smoothstep(.0015,-.0015,r.y-1.5270+.30*max(ax-.012,0.))*smoothstep(.0325,.0275,ax)*smoothstep(.050,.058,r.z); return vec2(jaw,lash)*lip; }
 float browMask(vec3 r){ if(r.z<.02||r.y<1.575||r.y>1.625) return 0.; float x=abs(r.x);
   float t=(x-.0125)/.0385; if(t<-.06||t>1.05) return 0.; float tc=clamp(t,0.,1.);
   float mid=1.5980+uBrowShape.x*.001+(.0072+.0030*uBrowShape.y)*sin(1.5708*min(tc/.66,1.)) -(.0068+.0022*uBrowShape.y)*pow(max(tc-.60,0.)/.40,1.5);
@@ -74,19 +78,20 @@ float warm=.42*spot(r,vec3(.040,1.545,.060),vec3(.020,.015,.03))+.45*spot(r,vec3
 float hands=smoothstep(.90,.80,r.y)*smoothstep(.20,.25,ax); warm+=.30*hands+.28*smoothstep(.05,.015,r.y);
 c=mix(c,c*uWarm*1.9,clamp(warm*.55,0.,.6));
 if(r.y>1.44){
-  vec2 e=vec2(ax,r.y)-uEye.xy; vec2 L=lids(e.x); float front=step(.03,r.z);
+  vec2 e=(vec2(ax,r.y)-uEye.xy)/uEye.w; vec2 L=lids(e.x); float front=step(.03,r.z);
   c=mix(c,uBlush,uBlushA*front*exp(-pow((ax-.0475)/.020,2.)-pow((r.y-1.5455-(ax-.045)*.45)/.0125,2.))*.75);
   float over=e.y-L.x; float sh=smoothstep(-.001,.001,over)*smoothstep(.0125,.001,over-(e.x/.0181)*.002)*smoothstep(.026,.016,abs(e.x-.0015))*front; gShadow=sh*uShadowA;
   c=mix(c,uShadow,gShadow*.85);
   float th=.00075+.0009*smoothstep(-.012,.016,e.x); float ln=smoothstep(th+.0004,th,over)*smoothstep(-.0016,-.0009,over)*smoothstep(-.0172,-.012,e.x)*smoothstep(.0186,.0175,e.x);
   vec2 w=vec2(e.x-.0173,e.y-.0019); float wing=smoothstep(.0009,.0004,abs(w.y-w.x*.62)+max(w.x,0.)*.10)*step(0.,w.x)*step(w.x,.0062);
   c=mix(c,vec3(.012,.009,.008),clamp(max(ln,wing)*uLiner,0.,1.)*front);
-  float rim=smoothstep(.0021,.0004,min(abs(e.y-L.x),abs(e.y-L.y)))*smoothstep(.0185,.0165,abs(e.x))*front*step(length(vec3(e,r.z-uEye.z)),.0184);
+  float rim=smoothstep(.0021,.0004,min(abs(e.y-L.x),abs(e.y-L.y)))*smoothstep(.0185,.0165,abs(e.x))*front*step(length(vec3(e,(r.z-uEye.z)/uEye.w)),.0184);
   c=mix(c,uWarm*.9,rim*.45*(1.-uLiner*step(0.,e.y)));
-  gLip=lipMask(r); c=mix(c,mix(c*vec3(.86,.60,.58),uLip,uLipA),gLip*(.80+.2*uLipA)); c*=1.-.35*gLip*exp(-pow((r.y-uMouth.x-.0002-.0018*pow(ax/uMouth.y,2.))/.0008,2.));
+  gLip=lipMask(r); c=mix(c,mix(c*vec3(.86,.60,.58),uLip,uLipA),gLip*(.80+.2*uLipA)); c*=1.-.35*gLip*exp(-pow((r.y-uMouth.x-.0002-.0028*pow(ax/uMouth.y,2.))/.0008,2.));
   c=mix(c,uBrow,browMask(r)*uBrowA*.95);
   c*=1.-.86*smoothstep(1.25,.55,length((vec3(ax,r.yz)-uNostril)/vec3(.0036,.0030,.0056)));
   c=mix(c,vec3(.05,.03,.025),.62*(1.-uLiner)*front*smoothstep(.00115,.0003,abs(over-.0002))*smoothstep(-.0170,-.010,e.x)*smoothstep(.0184,.0172,e.x));
+  if(uBeard+uLash>0.){ vec2 b=beard(r); float dots=smoothstep(.38,.72,vnoise(r*vec3(1500.,1100.,1500.))*.6+vnoise(r*vec3(3400.,2600.,3400.))*.4); float k=max(b.x*uBeard,b.y*max(uBeard,uLash)); c=mix(c,uBrow*.9+.01,k*mix(.55,1.,dots)*(1.-gLip)); }
   if(uScalp>0.){ float line=1.6365-.0525*smoothstep(.022,.078,ax)-.10*smoothstep(.02,-.05,r.z)+.0045*vnoise(r*260.); float sc=smoothstep(line-.004,line+.010,r.y)*smoothstep(1.50,1.52,r.y)*(1.-step(.0785,ax)*step(r.y,1.60));
     c=mix(c,uScalpColor*(.75+.5*vnoise(vec3(r.x*900.,r.y*120.,r.z*300.))),sc*uScalp); }
 }
@@ -110,9 +115,9 @@ export function clothMaterial() {
 float inside(vec3 r){ float ax=abs(r.x); float back=smoothstep(.02,-.03,r.z);
   float brief=max(r.y-(.985-.010*cos(ax*9.)), max((mix(.800,.812,back)+mix(1.02,.62,back)*max(ax-.018,0.)*mix(1.,1.,back))-r.y, -1.));
   float boxer=max(r.y-.990, .715-r.y); float bot=mix(brief,boxer,step(.5,uBoxer));
-  float neck=mix(1.246+.052*smoothstep(.012,.092,ax),1.262,back);
-  float strap=max(abs(ax-mix(.092,.080,back))-.0080,1.20-r.y);
-  float arm=ax-.150+.10*max(r.y-1.22,0.); float cup=max(max(r.y-neck,1.146-r.y),arm); float top=min(cup,max(strap,arm-.03));
+  float neck=mix(1.244+.050*smoothstep(.010,.080,ax)-.058*smoothstep(.090,.142,ax),1.246-.010*smoothstep(.09,.14,ax),back);
+  float strap=max(abs(ax-mix(.082,.070,back))-mix(.0095,.0085,back),1.20-r.y);
+  float arm=ax-.158+.10*max(r.y-1.22,0.); float cup=max(max(r.y-neck,1.146-r.y),arm); float top=min(cup,max(strap,arm-.03));
   float d=9.; if(uBottom>.5) d=bot; if(uTop>.5) d=min(d,top); return d; }
 `,
     color: `float dIn=inside(vRest); float cover=clamp(.5-dIn/max(fwidth(dIn),1e-5),0.,1.); diffuseColor.a=cover; if(cover<=0.||abs(vRest.x)>mix(.200,.172,smoothstep(1.02,1.14,vRest.y))&&vRest.y<1.30) discard; gHem=smoothstep(-.0065,-.0055,dIn);

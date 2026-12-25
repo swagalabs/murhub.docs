@@ -9,8 +9,8 @@ function db() { return opening || (opening = new Promise((ok, no) => { const r =
 const run = async (mode, f) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction("pictures", mode), q = f(t.objectStore("pictures")); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error); }); };
 
 /** Pictures live in memory too, so everything still works for one visit when the browser blocks storage. */
-export async function putPicture(canvas) {
-  const key = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); memory.set(key, canvas);
+export async function putPicture(canvas, kind = "p") {
+  const key = kind + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); memory.set(key, canvas);
   try { const blob = await new Promise((r) => canvas.toBlob(r, "image/png")); await run("readwrite", (s) => s.put(blob, key)); } catch (e) { /* stays in memory */ }
   return key;
 }
@@ -18,5 +18,5 @@ export async function getPicture(key) {
   if (memory.has(key)) return memory.get(key);
   try { const blob = await run("readonly", (s) => s.get(key)); if (!blob) return null; const b = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = b.width; c.height = b.height; c.getContext("2d", { willReadFrequently: true }).drawImage(b, 0, 0); b.close(); memory.set(key, c); return c; } catch (e) { return null; }
 }
-/** Drop pictures no tattoo uses any more. */
-export async function keepPictures(keys) { try { const all = await run("readonly", (s) => s.getAllKeys()), gone = all.filter((k) => !keys.includes(k)); if (gone.length) await run("readwrite", (s) => { gone.forEach((k) => s.delete(k)); }); } catch (e) { /* nothing stored */ } }
+/** Drop uploads no tattoo uses any more. Artists' designs (keys that start with "d") stay. */
+export async function keepPictures(keys) { try { const all = await run("readonly", (s) => s.getAllKeys()), gone = all.filter((k) => String(k)[0] === "p" && !keys.includes(k)); if (gone.length) await run("readwrite", (s) => { gone.forEach((k) => s.delete(k)); }); } catch (e) { /* nothing stored */ } }

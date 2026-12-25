@@ -583,7 +583,7 @@
       var tagLine = p.type === "want" ? '<span class="chip sm on" style="background:var(--s);border-color:var(--s)">Want this</span>' :
         p.type === "result" ? '<span class="chip sm">My result · by ' + esc(P[p.tag].name) + "</span>" : "";
       var actions, asPro = S.as && S.as !== "client";
-      if (asPro && (p.by === "ieva" || p.by === "gija")) {
+      if (asPro && (p.by === "ieva" || p.by === "gija" || p.by === S.mk)) {
         actions = '<div class="actionbar"><button class="btn ghost" data-act="toast" data-msg="Edit caption, photos, linked service and tags">' + icon("edit") + "Edit</button>" +
           '<button class="btn" data-act="toast" data-msg="Promotion is part of Pro — free during the beta">' + icon("sparkle") + "Promote</button></div>";
       } else if (asPro) {
@@ -609,6 +609,7 @@
         (p.title ? "<h2>" + esc(p.title) + "</h2>" : "") +
         '<div class="chips tight">' + tagLine + '<span class="chip sm withic">' + (window.MF_CATICON ? MF_CATICON(p.cat, 16) : "") + p.cat + "</span>" + (p.style ? '<span class="chip sm">' + p.style + "</span>" : "") +
         (p.price ? '<span class="chip sm price-chip">' + p.price + "</span>" : "") + "</div>" +
+        (!asPro && p.cat === "Tattoo" && window.MFD && MFD.list(p.by).length ? '<button class="dz-more" data-act="designs" data-k="' + p.by + '">' + icon("brush") + "<span><b>Try a tattoo by " + esc(by.short) + "</b>" + MFD.list(p.by).length + " designs you can see on your own avatar</span>" + icon("next") + "</button>" : "") +
         '<div class="stats"><button data-like="' + p.id + '" class="like' + (S.liked[p.id] ? " on" : "") + '">' + icon("heart") + "<span>" + ((p.likes || 0) + (S.liked[p.id] ? 1 : 0)) + "</span></button>" +
         '<button data-act="comment">' + icon("chat") + "<span>" + (p.replies || 3) + "</span></button>" +
         '<button data-act="save" class="' + (S.saved[p.id] ? "on" : "") + '">' + icon("bookmark") + "<span>" + (S.saved[p.id] ? "Saved" : "Save") + "</span></button></div>" +
@@ -1093,6 +1094,7 @@
         var nb = { master: S.bk.master, when: dayLabel(S.bk.day) + ", " + S.bk.time, day: S.bk.day, time: S.bk.time, services: tt.list.map(function (x) { return x[1]; }).join(", "), auto: tt.auto, sum: money(tt.sum, tt.from), deposit: S.bk.deposit, mins: tt.min, status: tt.auto ? "confirmed" : "waiting" };
         if (S.bk.resched !== undefined) { S.bookings.splice(S.bk.resched, 1); }
         S.bookings.unshift(nb);
+        if (window.MFM && MFM.receive) MFM.receive(S.bk, nb, tt);
         return go("bookDone", {}, "replace");
       case "calendar": return toast("Added to your calendar", "calendar");
       case "bk-finish": return go("bookings", {}, "root");

@@ -365,13 +365,15 @@
       var k = q.id, m = P[k], inf = INFO[k], works = MF.POSTS.filter(function (p) { return (p.by === k || (inf.team && inf.team.indexOf(p.by) >= 0)) && (p.img || p.after); });
       var tab = q.tab || "Works", tabs = ["Works", "Services", "Reviews", "About"];
       if (inf.team) tabs.splice(1, 0, "Team");
+      if (window.MFD && MFD.list(k).length) tabs.splice(1, 0, "Designs");
       var cover = works[0] ? works[0].img || works[0].after : m.av;
       var content = "";
       if (tab === "Works") content = '<div class="grid3">' + works.map(function (p, i) { return '<button data-open="' + p.id + '" style="animation-delay:' + Math.min(i * 30, 400) + 'ms"><img src="' + (p.img || p.after) + '" alt="" loading="lazy">' + (p.type === "ba" ? '<i class="gtag">Before / after</i>' : "") + "</button>"; }).join("") + "</div>";
+      if (tab === "Designs") content = MFD.grid(k);
       if (tab === "Team") content = inf.team.map(function (t) {
         return '<button class="mcard" data-profile="' + t + '">' + avHtml(t, 48) + '<span class="grow"><b>' + esc(P[t].name) + "</b><small>" + esc(P[t].cat) + "</small><em>" + icon("clock") + nextFree(t) + "</em></span>" + icon("next") + "</button>";
       }).join("");
-      if (tab === "Services") content = (MF.SERVICES[k] || []).map(function (s) {
+      if (tab === "Services") content = (MF.SERVICES[k] || []).filter(function (s) { return s[0].indexOf("d-") !== 0; }).map(function (s) {
         return '<div class="svcrow"><span class="grow"><b>' + s[1] + "</b><small>" + A.dur(s[2]) + (s[5] ? " · instant booking" : " · master confirms") + "</small></span><em>" + A.money(s[3], s[4]) +
           '</em><button class="pill" data-svcbook="' + k + "|" + s[0] + '">Book</button></div>';
       }).join("");
@@ -400,6 +402,7 @@
         '<div class="pcontent pad2">' + content + '</div><div style="height:60px"></div></div>';
     },
     mount: function (el, q) {
+      if (window.MFD) MFD.fill(el);
       el.addEventListener("click", function (e) {
         var t = e.target.closest("[data-ptab]"); if (t) { var nq = { id: q.id, tab: t.dataset.ptab }, y = $(".prof-scroll", el).scrollTop; go("master", nq, "fade"); var n = $(".prof-scroll", A.current()); if (n) n.scrollTop = Math.min(y, 190); }
         var sb = e.target.closest("[data-svcbook]"); if (sb) { var x = sb.dataset.svcbook.split("|"); A.startBooking(x[0], null, x[1]); }

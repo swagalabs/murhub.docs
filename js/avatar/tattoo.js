@@ -113,14 +113,14 @@ export class Tattoos {
   }
 
   lay(t) {
-    const h = t.size / t.aspect, reach = Math.hypot(t.size, h) / 2 * 1.12 + .012, { done } = this.unroll(t.at, reach), U = this.U, a = t.uv, c = Math.cos(t.angle), s = Math.sin(t.angle), I = this.body.index, S = this.state, D = this.D, P = this.body.position;
-    for (const i of done) { const x = U[2 * i], y = U[2 * i + 1]; let u = (x * c + y * s) / t.size; const v = (y * c - x * s) / h; if (t.flip) u = -u; a[2 * i] = u + .5; a[2 * i + 1] = v + .5; }
+    const size = t.size / (this.engine.scale || 1), h = size / t.aspect, reach = Math.hypot(size, h) / 2 * 1.12 + .012, { done } = this.unroll(t.at, reach), U = this.U, a = t.uv, c = Math.cos(t.angle), s = Math.sin(t.angle), I = this.body.index, S = this.state, D = this.D, P = this.body.position;
+    for (const i of done) { const x = U[2 * i], y = U[2 * i + 1]; let u = (x * c + y * s) / size; const v = (y * c - x * s) / h; if (t.flip) u = -u; a[2 * i] = u + .5; a[2 * i + 1] = v + .5; }
     let n = 0; const J = t.index; t.own.fill(0);
     if (!this.byVertex) { const f = this.vf = new Uint32Array(this.body.count + 1); for (const v of I) f[v + 1]++; for (let i = 0; i < this.body.count; i++) f[i + 1] += f[i]; const at = Uint32Array.from(f), b = this.byVertex = new Uint32Array(I.length); for (let k = 0; k < I.length; k++) b[at[I[k]]++] = k - k % 3; }
     for (const i of done) for (let e = this.vf[i]; e < this.vf[i + 1]; e++) {
       const q = this.byVertex[e], x = I[q], y = I[q + 1], z = I[q + 2]; if (S[x] !== 2 || S[y] !== 2 || S[z] !== 2 || Math.min(x, y, z) !== i) continue;
       const u0 = Math.min(a[2 * x], a[2 * y], a[2 * z]), u1 = Math.max(a[2 * x], a[2 * y], a[2 * z]), v0 = Math.min(a[2 * x + 1], a[2 * y + 1], a[2 * z + 1]), v1 = Math.max(a[2 * x + 1], a[2 * y + 1], a[2 * z + 1]); if (u1 < -.05 || u0 > 1.05 || v1 < -.05 || v0 > 1.05) continue;
-      const L = Math.hypot(P[3 * x] - P[3 * y], P[3 * x + 1] - P[3 * y + 1], P[3 * x + 2] - P[3 * y + 2]) + Math.hypot(P[3 * z] - P[3 * y], P[3 * z + 1] - P[3 * y + 1], P[3 * z + 2] - P[3 * y + 2]); if (Math.max((u1 - u0) * t.size, (v1 - v0) * h) > 2.2 * L + .001) continue;      // where a big picture meets itself behind an arm
+      const L = Math.hypot(P[3 * x] - P[3 * y], P[3 * x + 1] - P[3 * y + 1], P[3 * x + 2] - P[3 * y + 2]) + Math.hypot(P[3 * z] - P[3 * y], P[3 * z + 1] - P[3 * y + 1], P[3 * z + 2] - P[3 * y + 2]); if (Math.max((u1 - u0) * size, (v1 - v0) * h) > 2.2 * L + .001) continue;      // where a big picture meets itself behind an arm
       if (n + 3 > J.length) break; J[n++] = x; J[n++] = y; J[n++] = z; t.own[x] = t.own[y] = t.own[z] = 1;
     }
     const g = t.mesh.geometry; g.attributes.tuv.needsUpdate = true; g.index.needsUpdate = true; g.setDrawRange(0, n); this.engine.touch();

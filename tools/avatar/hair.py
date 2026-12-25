@@ -19,15 +19,15 @@ def load(out):
     def a(n): d = m["arrays"][n]; return np.frombuffer(b, d["type"], d["count"], d["offset"])
     return dict(pos=a("position").reshape(-1, 3).astype(float), tri=a("index").reshape(-1, 3).astype(int), bone=a("bone").reshape(-1, 4), weight=a("weight").reshape(-1, 4) / 255.)
 
-def roots(body, n, rng, keep=None, extra_front=.18):
-    """Evenly spread points on the scalp."""
-    V, F = body["pos"], body["tri"]; c = V[F].mean(1); ok = (c[:, 1] > hairline(c)) & (c[:, 1] > 1.505) & ~((np.abs(c[:, 0]) > .0775) & (c[:, 1] < 1.602)); F = F[ok]
+def roots(body, n, rng, keep=None, extra_front=.18, where=None):
+    """Evenly spread points on the scalp, or wherever `where` says."""
+    V, F = body["pos"], body["tri"]; c = V[F].mean(1); ok = where(c) if where else (c[:, 1] > hairline(c)) & (c[:, 1] > 1.505) & ~((np.abs(c[:, 0]) > .0775) & (c[:, 1] < 1.602)); F = F[ok]
     ar = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1); c = V[F].mean(1)
     edge = np.exp(-((c[:, 1] - hairline(c)) / .006) ** 2) * (c[:, 2] > -.02); ar = ar * (1 + edge * extra_front * 12)
     i = rng.choice(len(F), n * 14, p=ar / ar.sum()); u = rng.random((len(i), 2)); f = u.sum(1) > 1; u[f] = 1 - u[f]; T_ = V[F[i]]
     p = T_[:, 0] + (T_[:, 1] - T_[:, 0]) * u[:, :1] + (T_[:, 2] - T_[:, 0]) * u[:, 1:]
     if keep is not None: p = p[keep(p)]
-    r = np.sqrt(.052 / n); out = []; tree = None                                  # simple dart throwing
+    r = np.sqrt(.052 / n) if where is None else np.sqrt(np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1).sum() * .5 / n) * 1.05; out = []; tree = None                                  # simple dart throwing
     alive = np.ones(len(p), bool); t = cKDTree(p)
     for k in range(len(p)):
         if alive[k]:
@@ -108,6 +108,7 @@ def part_comb(x0, back=.35, down=.55, front=.10):
     return f
 
 class Style:
+    points = K      # points stored per lock; short hair needs fewer
     def __init__(self): self.path, self.nor, self.width, self.tone, self.occ, self.thick = [], [], [], [], [], []
     def add(self, path, nor, width, rng, occ=1., taper=(.15, .25), thick=.35, tone=None, root=.022):
         n = len(path); s = np.concatenate([np.zeros((n, 1)), np.linalg.norm(np.diff(path, axis=1), axis=-1).cumsum(1)], 1); t = s / s[:, -1:]; w = width if np.ndim(width) else np.full(n, width)
@@ -115,7 +116,9 @@ class Style:
         self.path.append(path); self.nor.append(nor); self.width.append(w[:, None] * prof * rng.uniform(.8, 1.2, (n, 1))); self.tone.append(rng.random(n) if tone is None else tone)
         o = occ if np.ndim(occ) == 2 else np.full((n, K), occ, float); self.occ.append(o); self.thick.append(np.full(n, thick))
     def pack(self, body, name):
-        X = np.concatenate(self.path); N = np.concatenate(self.nor); W = np.concatenate(self.width); n = len(X); flat = X.reshape(-1, 3)
+        X = np.concatenate(self.path); N = np.concatenate(self.nor); W = np.concatenate(self.width); O = np.concatenate(self.occ); n = len(X); K = self.points
+        if K != X.shape[1]: at = lambda a: a[:, np.round(np.linspace(0, a.shape[1] - 1, K)).astype(int)]; X, N, W, O = at(X), at(N), at(W), at(O)
+        flat = X.reshape(-1, 3)
         tr = cKDTree(body["pos"]); _, a = tr.query(flat, k=2); _, r = tr.query(X[:, 0]); r = np.repeat(r, K)
         k = 1 - smooth(1.36, 1.50, flat[:, 1]); ids = np.stack([r, a[:, 0], a[:, 1]], 1); w = np.stack([1 - k, k * .5, k * .5], 1)
         full = np.zeros((len(flat), len(B.BONES)))
@@ -125,7 +128,7 @@ class Style:
         full = full.reshape(n, K, -1)
         for _ in range(3): full[:, 1:-1] = .5 * full[:, 1:-1] + .25 * (full[:, 2:] + full[:, :-2])
         full = full.reshape(n * K, -1); full /= full.sum(1, keepdims=True); bi = np.argsort(-full, 1)[:, :4]; bw = np.take_along_axis(full, bi, 1); bw /= bw.sum(1, keepdims=True)
-        return dict(name=name, n=n, path=flat, nor=unit(N.reshape(-1, 3)), width=W.reshape(-1), tone=np.concatenate(self.tone), occ=np.concatenate(self.occ).reshape(-1), thick=np.concatenate(self.thick), ids=ids, w=w, bone=bi, bw=bw)
+        return dict(name=name, n=n, path=flat, nor=unit(N.reshape(-1, 3)), width=W.reshape(-1), tone=np.concatenate(self.tone), occ=O.reshape(-1), points=K, thick=np.concatenate(self.thick), ids=ids, w=w, bone=bi, bw=bw)
 
 # ------------------------------------------------------------------------------------------------ styles
 def loose(body, rng, length, x0=0., n=(200, 330), wave=(0, 1), vol=.012, width=.0150, curl=0., back=.35, grav=(.10, .34), jitter=.07, down=.55, xedge=.0600, front=-.05, fall=.085, clump=.35, layers=.0):
@@ -180,14 +183,39 @@ def coils(body, rng, L, n=420, R=.0075, turns=2.6, width=.0085, up=.35, vol=1.):
         s.add(path, unit(o * .8 + d[:, None] * .6), width, rng, occ=(.45 + .55 * smooth(.1, .8, t))[None] * (.7 if layer == 0 else 1.) * np.ones((m, 1)), taper=(.8, .5), thick=.7)
     return s
 
-def short(body, rng, top, side, comb, n=(260, 330), vol=.010, width=.0125, lift=.0, wave=(0, 1), grav=(.35, 1.1), taper=(.15, .12), clump=.45, part=None):
-    s = Style()
-    for layer, cnt in enumerate(n):
-        r = roots(body, cnt, rng, extra_front=.10); r = np.concatenate([r, line_roots(rng, 70, 1 + layer)])
-        if part and layer: z = np.linspace(.062, -.070, 60); r = np.concatenate([r] + [onto(np.stack([np.full(60, part * .07), np.full(60, 1.6215) + o, z], 1)) for o in (-.0065, -.0022, .0022, .0065)])
-        m = len(r); k = smooth(1.600, 1.645, r[:, 1]); L = (side * (1 - k) + top * k) * rng.uniform(.8, 1.15, m) * (.8 if layer == 0 else 1); kk = k
-        p, q = grow(r, L, comb, lambda t, s: .0018 + (.0025 + vol * kk * (.6 + .4 * layer)) * smooth(0, .022, s) + lift * kk * np.sin(np.pi * min(1, t * 1.1)), lambda t: smooth(grav[0], grav[1], t) * (1 - .6 * kk), wave, rng, face=False, hug=.7, clump=clump)
-        s.add(p, q, width * (1 - .35 * (1 - k)), rng, occ=.60 if layer == 0 else 1., taper=taper, thick=.4, root=.012)
+def short(body, rng, top, side, comb, n=1500, width=.0062, vol=.006, quiff=.0, wave=(0, 1), clump=.5, part=None, line=(1.588, 1.644), points=12, stand=.0, sides=.0045, jitter=(.80, 1.10)):
+    """Short hair from many fine locks: close sides that fade into the skin and a longer top.
+
+    top, side: length; comb: direction field; quiff: how high the front rises; stand: how far the top stands off everywhere."""
+    s = Style(); s.points = points
+    for layer, cnt in enumerate((n // 2, n)):
+        r = np.concatenate([roots(body, cnt, rng, extra_front=.10)] + [line_roots(rng, 150, 2)] * layer)
+        if part and layer: z = np.linspace(.066, -.070, 90); r = np.concatenate([r] + [onto(np.stack([np.full(90, part * .070), np.full(90, 1.6215) + o, z], 1)) for o in (-.0050, -.0018, .0018, .0050)])
+        m = len(r); k = smooth(*line, r[:, 1] + .010 * smooth(.02, .07, r[:, 2])); fade = smooth(-.002, .042, r[:, 1] - hairline(r)); L = (side * (.30 + .70 * fade) * (1 - k) + top * k) * rng.uniform(*jitter, m) * (.75 if layer == 0 else 1); front = smooth(.0, .060, r[:, 2]) * k; h = rng.uniform(.65, 1.15, m)
+        def off(t, s): return .0010 + (.0014 * fade * (1 - k) + (.003 + vol * (.5 + .5 * layer) + stand * h) * k) * smooth(0, .018, s) + quiff * front * h * np.sin(np.pi * min(1, .10 + t * .85)) ** 1.0 * smooth(0, .014, s)
+        p, q = grow(r, L, comb, off, lambda t: smooth(.5, 1.6, t) * (1 - .85 * k), wave, rng, face=False, hug=.75, clump=0)
+        if clump:                                      # tufts on top, the sides stay even
+            g = rng.choice(np.flatnonzero(k > .5), max(8, int((k > .5).sum()) // 11), replace=False); a = cKDTree(np.concatenate([p[g, -1], p[g, K // 2]], 1)).query(np.concatenate([p[:, -1], p[:, K // 2]], 1))[1]; c = g[a]; w = clump * smooth(.25, 1., U)[None, :, None] * k[:, None, None]; far = np.linalg.norm(p[c] - p, axis=-1, keepdims=True); p = p + (p[c] - p) * w * np.clip(1.5 - far / .022, 0, 1)
+        s.add(p, q, (sides * (1 - k) + width * k) * (1.25 if layer == 0 else 1), rng, occ=np.full((m, K), .55 if layer == 0 else 1.) * (1 - .0 * k[:, None]), taper=(.45, .12), thick=.55, tone=.5 + (rng.random(m) - .5) * .55, root=.006)
+    return s
+
+def chin(p, kind="full"):
+    """Where a beard grows. The same outline is in materials.js (beard())."""
+    ax, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; lip = (p[:, 0] / .0275) ** 2 + ((y - 1.5030) / .0132) ** 2 > 1
+    top = 1.5075 + .95 * np.maximum(ax - .0290, 0); low = 1.4540 + .55 * np.maximum(.035 - z, 0); jaw = (y < top) & (y > low) & (z > -.0060) & (y > 1.44)
+    lash = (y > 1.5130) & (y < 1.5275 - .30 * np.maximum(ax - .012, 0)) & (ax < .0300) & (z > .055)
+    return lip & (lash if kind == "moustache" else jaw | lash)
+
+def beard(body, rng, L, n=1500, width=.0050, vol=.004, kind="full", hang=.5):
+    """A beard: locks that lie along the jaw and hang off the chin; the moustache is combed outwards."""
+    s = Style(); s.points = 7 if L < .012 else 9
+    for layer, cnt in enumerate((n // 2, n)):
+        r = roots(body, cnt, rng, extra_front=0, where=lambda c: chin(c, kind)); m = len(r); lash = (r[:, 1] > 1.5120) & (np.abs(r[:, 0]) < .031) & (r[:, 2] > .055); side = np.sign(r[:, 0]) + (r[:, 0] == 0)
+        edge = smooth(0, .016, 1.5075 + .95 * np.maximum(np.abs(r[:, 0]) - .0290, 0) - r[:, 1]); edge = np.where(lash, 1, edge); front = smooth(.02, .06, r[:, 2]) * (1 - smooth(1.480, 1.500, r[:, 1]))
+        ln = np.where(lash, np.minimum(L, .013 if kind != "moustache" else .017), L * (.30 + .45 * edge + .45 * front)) * rng.uniform(.75, 1.1, m)
+        def comb(p, t, r_): return np.where(lash[:, None], np.stack([side * 1.0, np.full(m, -.55 - .5 * t), np.zeros(m)], 1), np.stack([side * .10, np.full(m, -1.), np.full(m, -.10) + .25 * front], 1))
+        p, q = grow(r, ln, comb, lambda t, s_: .0008 + vol * edge * rng.uniform(.6, 1.1) * smooth(0, .010, s_), lambda t: hang * smooth(.2, 1., t) * front, (0, 1), rng, face=False, hug=.6)
+        s.add(p, q, width * (.55 + .45 * edge), rng, occ=.6 if layer == 0 else 1., taper=(.5, .15), thick=.5, tone=.5 + (rng.random(m) - .5) * .6, root=.004)
     return s
 
 def sweep(x=0., z=0., y=-.2, side=0., part=0):
@@ -207,12 +235,16 @@ def styles(body):
         c = np.array([0, 1.7120, -.066]); s = to_tie(body, R(7), np.array([0, 1.690, -.058])); bun(s, R(71), c, .036, axis=(0, .85, -.5)); return s
     def bun_low():
         c = np.array([0, 1.545, -.128]); s = to_tie(body, R(8), np.array([0, 1.552, -.108]), vol=.007, over=.30); bun(s, R(81), c, .033, axis=(0, .05, -1)); return s
-    def pixie(): return short(body, R(9), .092, .050, sweep(x=.95, z=.35, y=-.1), vol=.013, lift=.006, width=.0135, grav=(.5, 1.3))
+    def pixie(): return short(body, R(9), .078, .042, sweep(x=.80, z=.45, y=-.05, part=-1), vol=.010, quiff=.010, width=.0075, clump=.62, part=-1, sides=.0062, points=14)
     def afro(): return coils(body, R(10), .062)
-    def crop(): return short(body, R(11), .044, .020, sweep(z=.75, y=.25, side=.10), vol=.012, lift=.008, width=.0095, n=(330, 430), grav=(.7, 2.))
-    def side_part(): return short(body, R(12), .078, .024, sweep(x=-.85, z=-.50, y=.10, part=1), vol=.010, lift=.007, width=.0125, grav=(.7, 2.), part=1)
-    def slick(): return short(body, R(13), .105, .045, sweep(z=-1., y=.05), vol=.008, lift=.006, width=.0120, grav=(.6, 2.))
-    return dict(long_straight=long_straight, long_waves=long_waves, curls_long=curls_long, lob=lob, bob=bob, ponytail=ponytail, bun_high=bun_high, bun_low=bun_low, pixie=pixie, afro=afro, crop=crop, side_part=side_part, slick=slick)
+    def crop(): return short(body, R(11), .040, .012, sweep(z=.9, y=.05, side=.12), vol=.007, stand=.007, quiff=.004, width=.0066, clump=.70)
+    def side_part(): return short(body, R(12), .074, .014, sweep(x=-.95, z=-.22, y=.10, part=1), vol=.009, quiff=.015, clump=.38, part=1)
+    def slick(): return short(body, R(13), .100, .020, sweep(z=-1., y=.05), vol=.007, quiff=.013, clump=.30, points=14)
+    def quiff(): return short(body, R(14), .066, .010, sweep(x=.22, z=-.55, y=.55), vol=.010, quiff=.030, clump=.55, points=14)
+    def curls_short():
+        s = coils(body, R(15), lambda r: .008 + .030 * smooth(1.606, 1.640, r[:, 1]), n=620, R=.0066, turns=2.2, width=.0070, up=.30); s.points = 18; return s
+    return dict(long_straight=long_straight, long_waves=long_waves, curls_long=curls_long, lob=lob, bob=bob, ponytail=ponytail, bun_high=bun_high, bun_low=bun_low, pixie=pixie, afro=afro, crop=crop, side_part=side_part, slick=slick, quiff=quiff, curls_short=curls_short,
+                beard_short=lambda: beard(body, R(20), .0080, n=2300, vol=.0018, width=.0036), beard_full=lambda: beard(body, R(21), .0260, n=1700, vol=.0060, width=.0056), beard_moustache=lambda: beard(body, R(22), .017, n=300, vol=.0030, width=.0042, kind="moustache"))
 
 def main(out, only):
     global FIELD; t0 = time.time(); body = load(out); FIELD = Field(); print("%5.1fs field" % (time.time() - t0)); os.makedirs(out + "/hair", exist_ok=True)
@@ -222,7 +254,7 @@ def main(out, only):
         for k, a in dict(path=np.round((d["path"] - lo) / (hi - lo) * 65535).astype(np.uint16), nor=np.round(d["nor"] * 127).astype(np.int8), width=np.round(np.clip(d["width"] / .04, 0, 1) * 255).astype(np.uint8), tone=np.round(d["tone"] * 255).astype(np.uint8),
                          occ=np.round(np.clip(d["occ"], 0, 1) * 255).astype(np.uint8), thick=np.round(d["thick"] * 255).astype(np.uint8), ids=d["ids"].astype(np.uint16), w=np.round(d["w"] * 255).astype(np.uint8), bone=d["bone"].astype(np.uint8), bw=B.bytes_sum(d["bw"])).items():
             b = np.ascontiguousarray(a).tobytes(); arrays[k] = dict(offset=off, count=int(a.size), type=a.dtype.name); b += b"\0" * (-len(b) % 4); blob.append(b); off += len(b)
-        json.dump(dict(points=K, locks=d["n"], lo=lo.tolist(), hi=hi.tolist(), arrays=arrays), open(out + "/hair/%s.json" % n, "w"), separators=(",", ":")); open(out + "/hair/%s.bin" % n, "wb").write(b"".join(blob))
+        json.dump(dict(points=d["points"], locks=d["n"], lo=lo.tolist(), hi=hi.tolist(), arrays=arrays), open(out + "/hair/%s.json" % n, "w"), separators=(",", ":")); open(out + "/hair/%s.bin" % n, "wb").write(b"".join(blob))
         print("%5.1fs %s: %d locks, %.0f KB" % (time.time() - t0, n, d["n"], off / 1e3), flush=True)
     with ThreadPoolExecutor(6) as ex: list(ex.map(one, [kv for kv in styles(body).items() if not only or kv[0] in only]))
 if __name__ == "__main__": main(sys.argv[1], sys.argv[2:])

@@ -33,15 +33,15 @@ export function hairGeometry({ info: s, arrays }) {
 
 /** Upper and lower lashes along the lid edges (same curves as lids() in character.py). */
 export function lashGeometry(info, { length = 1, count = 1, lower = true }) {
-  const [ex, ey, ez] = info.eye.centre, R = info.eye.r + .0012, hw = .0181, P = [], N = [], I = [], add = (x, y, z) => { P.push(x, y, z); N.push(0, .3, 1); return P.length / 3 - 1; };
-  const lid = (x, up) => { const t = Math.max(-1, Math.min(1, x / hw)), a = 1 - t * t, tilt = .0021 * t; return up ? .0089 * Math.pow(a, .62) * (1 + .1 * t) + tilt : -.0055 * Math.pow(a, .75) * (1 + .16 * t) + tilt; };
+  const [ex, ey, ez] = info.eye.centre, K = info.eye.k, R = info.eye.r / K + .0012, hw = .0181, P = [], N = [], I = [], add = (x, y, z) => { P.push(x, y, z); N.push(0, .3, 1); return P.length / 3 - 1; };
+  const lid = (x, up) => { const t = Math.max(-1, Math.min(1, x / hw)), a = 1 - t * t, tilt = .0021 * t; return up ? .0079 * Math.pow(a, .62) * (1 + .1 * t) + tilt : -.0055 * Math.pow(a, .75) * (1 + .16 * t) + tilt; };
   for (const side of [1, -1]) for (const up of lower ? [1, 0] : [1]) {
     const n = Math.round((up ? 34 : 20) * count);
     for (let i = 0; i < n; i++) {
       const f = (i + .5) / n, x = hw * (up ? -.80 + 1.78 * f : -.55 + 1.45 * f), y = lid(x, up), z = Math.sqrt(Math.max(1e-6, R * R - x * x - y * y)), rnd = Math.sin(i * 91.7 + side * 3 + up) * .5 + .5;
       const L = (up ? .0040 + .0052 * Math.pow(f, 1.2) * (f > .93 ? .75 : 1) : .0022 + .0010 * f) * length * (.82 + .3 * rnd), fan = (f - .42) * (up ? 1.25 : .9) + (rnd - .5) * .22, w = (up ? .00034 : .00020) * (.8 + .4 * rnd);
       let last = null; for (let k = 0; k <= 4; k++) { const t = k / 4, a = up ? -.15 + 1.35 * t : -.35 - .5 * t, r = L * t; const px = x + Math.sin(fan) * r, py = y + (up ? -.0002 : .0001) + (up ? L * (.62 * t * t + .10 * t) : -L * .7 * t), pz = z + L * (up ? .82 * t - .22 * t * t : .55 * t) * Math.cos(fan), ww = w * (1 - t * .92);
-        const A = add(side * (ex + px - ww), ey + py, ez + pz), B = add(side * (ex + px + ww), ey + py, ez + pz); if (last !== null) I.push(last, last + 1, B, last, B, A); last = A; }
+        const A = add(side * (ex + (px - ww) * K), ey + py * K, ez + pz * K), B = add(side * (ex + (px + ww) * K), ey + py * K, ez + pz * K); if (last !== null) I.push(last, last + 1, B, last, B, A); last = A; }
     }
   }
   const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(N, 3)); g.setIndex(I); return g;

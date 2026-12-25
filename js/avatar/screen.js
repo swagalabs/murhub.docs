@@ -119,7 +119,7 @@ export async function mount(el, A, MF) {
   el.querySelector(".av-grab").addEventListener("click", () => { const m = panel.classList.toggle("min"); el.querySelector(".av-grab").setAttribute("aria-expanded", !m); });
   const act = async (what) => {
     const t = tattoos.chosen;
-    if (what === "undo") return undo(); if (what === "turn") { const g = engine.goal; engine.setView({ at: g.at.toArray(), h: g.h, yaw: g.yaw * 180 / Math.PI + 180 }); return; } if (what === "tie") { tied = !tied; show(); return buttons(); } if (what === "fit") { place = -1; engine.setView("full"); if (tab === "tattoo" && !t) draw(); return; } if (what === "book") return book(); if (!t) return;
+    if (what === "undo") return undo(); if (what === "turn") return engine.turn(); if (what === "tie") { tied = !tied; show(); return buttons(); } if (what === "fit") { place = -1; engine.setView("full"); if (tab === "tattoo" && !t) draw(); return; } if (what === "book") return book(); if (!t) return;
     if (what === "done") { choose(null); return commit(); } if (what === "remove") { tattoos.remove(t); draw(); return commit(); } if (what === "flip") { tattoos.set(t, { flip: !t.flip }); return commit(); }
     if (what === "copy") { if (tattoos.items.length >= LIMITS.count) return A.toast("That's " + LIMITS.count + " tattoos. Remove one to add another.", "x"); const p = tattoos.point(t); p[1] -= t.size * .5; const c = tattoos.add(t.ink, { point: p }, { source: clone(t.source), name: t.name, size: t.size, angle: t.angle, opacity: t.opacity, flip: t.flip }); if (c) { c.black = t.black; choose(c); commit(); } }
   };
