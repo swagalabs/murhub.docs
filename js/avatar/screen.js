@@ -189,8 +189,9 @@ export async function mount(el, A, MF, wish, onPhoto) {
     handOver({
       all, src, where, cm, heading: all.length ? "Take it to the artist" : "Your avatar", text: all.length ? "This picture goes with your booking, so the artist sees the exact spot and size." : "", word: "Tried on my avatar", pictureOf: (t) => visible(t) ? src : pictureOf(t),
       both: all.length ? (look, title) => {
-        pictureOf(main()); const chosen = tattoos.chosen, was = engine.view.h; tattoos.choose(null); engine.view.h = Math.max(was, .60); const c = beforeAfter((w, h, on) => { all.forEach((t) => { t.mesh.visible = on; }); return engine.snapshot(w, h, look.colours); }, look, title);
-        engine.view.h = was; if (chosen) tattoos.choose(chosen); return c.toDataURL("image/jpeg", .9);
+        const chosen = tattoos.chosen, v = engine.view, was = { h: v.h, yaw: v.yaw, pitch: v.pitch }, at = v.at.clone(), near = facing(main()); tattoos.choose(null); v.at.copy(near.at); Object.assign(v, { h: Math.max(.62, near.h), yaw: near.yaw, pitch: 0 });      // close to the tattoo, wherever the camera is now
+        const c = beforeAfter((w, h, on) => { all.forEach((t) => { t.mesh.visible = on; }); return engine.snapshot(w, h, look.colours); }, look, title);
+        v.at.copy(at); Object.assign(v, was); if (chosen) tattoos.choose(chosen); return c.toDataURL("image/jpeg", .9);
       } : null,
       film: canFilm() ? (out, title, progress) => {
         let f = null, off = false; const run = async () => { try { if (clothed) { dressed = true; await wear(); } if (off) throw new DOMException("stopped", "AbortError"); f = film(engine, tattoos, main() ? facing(main()) : null, out, style(), title, progress); return await f.done; } finally { if (clothed) { dressed = false; await wear(); } } };

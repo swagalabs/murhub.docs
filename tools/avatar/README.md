@@ -1,6 +1,6 @@
 # Tattoo try-on: the 3D avatar
 
-The try-on screen of the Morfana beta shows a live 3D figure. People choose a body, skin, face, hair, makeup, nails and underwear, and put tattoos on it. Everything runs in the browser. Looks and uploaded sketches stay on the device.
+The try-on screen of the Morfana beta shows a live 3D figure. People choose a body, pose, skin, face, hair, makeup, nails and clothes, and put tattoos on it: fresh, healed, or after 5 and 10 years. **My photo** does the same on a photo of the person's own arm, leg or back. The result can be shared as a picture, a before / after, or a short video, and goes with a booking. Everything runs in the browser. Looks, photos and uploaded sketches stay on the device.
 
 ## See it
 
@@ -19,6 +19,10 @@ Run this in the repository folder and open <http://localhost:8000/beta.html>. In
 | `js/avatar/engine.js` | Scene, light, camera, idle motion, `setLook()`, `snapshot()` |
 | `js/avatar/model.js`, `materials.js`, `hair.js` | Body and sliders, skin and makeup, hair, lashes and nails |
 | `js/avatar/tattoo.js` | Reads a picture, removes the paper, lays it on the skin |
+| `js/avatar/clothes.js` | T-shirt, tank top, long sleeve, shorts and trousers, cut from the body and hung on it for every shape and pose |
+| `js/avatar/photo.js` | "My photo": finds the arm by its colour, bends the design around it, keeps the ink on the skin |
+| `js/avatar/film.js` | The before / after picture and the 7-second video |
+| `js/beta-keep.js` | Remembers the login, bookings and chats between launches; Settings → Start the demo again |
 | `js/avatar/sizes.js` | Measures the figure: height, chest, waist, hips, arms and legs in centimetres, weight in kilograms. Finds the slider position for a typed number |
 | `js/avatar/flash.js` | 23 tattoo designs drawn with code |
 | `js/beta-designs.js` | Artists' designs: which artist sells which one, the "Designs" tab, booking a design, the artist's upload screen |
@@ -45,6 +49,8 @@ Hairstyles and beards refer to points of the model by number, so run `hair.py` a
 - `lab.html` shows the bare avatar. Use `lab` and `tat` in the console.
 - `thumbs.html` renders the pictures of `avatar/look/`, `flash.html` shows all tattoo designs.
 - A woman and a man have their own profiles in `character.py`, mixed by `male`. Weight and muscle look different on them, so `build.py` also writes corrections named `male*weight`, `male*muscle` and `male*bust`.
+- Clothes are made while the page runs, there is nothing to build. `CUTS` in `clothes.js` holds the length, sleeve and looseness of each one; add a new one there and in `catalog.js`.
+- `hairline()` in `hair.py` and `uScalp` in `materials.js` are the same formula. Change them together.
 - `sizes.js` measures at heights written for the resting figure. Check them after changing proportions.
 - After any change to files that the app loads, raise `VERSION` in `sw.js`.
 
@@ -54,7 +60,10 @@ Hairstyles and beards refer to points of the model by number, so run `hair.py` a
 - Tattoos: up to 12 at once, the longer side from 2 to 45 cm.
 - Weight is an estimate from the volume of the figure. Each measurement has a range that depends on the rest of the body; the screen says what it is.
 - Designs that artists upload stay in the browser they were uploaded in. There is no server behind the prototype.
-- Uploads: PNG, JPEG or WebP up to 12 MB.
+- Uploads: PNG, JPEG or WebP, a sketch up to 12 MB, a photo up to 40 MB.
+- My photo uses no AI and no server. It works best with even light and a background that differs from the skin. The size comes from the avatar's measurements and is an estimate; on a hand, back, chest or neck it uses an average width. If the arm is not found well, drag the tattoo onto it, set **Wrap around**, or switch off **Keep it on the skin**.
+- The video needs `MediaRecorder`. Without it only the pictures are offered.
+- Ageing is a picture of what usually happens: lines spread and pale. It is not a forecast for one person.
 - Ink darkens the skin like real ink, so white ink doesn't show, and dark ink is subtle on dark skin.
 - WebGL 2 is required. Without it the screen says so.
 

@@ -31,7 +31,7 @@ export class AvatarEngine {
     box(7, 7, -6, 6, 7, "#fff3e6", 5.2); box(5, 8, 9, 2, 4, "#e6ecff", 1.7); box(3, 9, 7, 3, -8, "#ffe3d2", 4.0); box(3, 9, -8, 3, -7, "#f3eeff", 2.4); box(14, 14, 0, -8, 0, "#c98f78", .55);
     const p = new T.PMREMGenerator(this.renderer); this.scene.environment = p.fromScene(s, .035).texture; this.scene.environmentIntensity = .54; p.dispose();
     const key = this.key = new T.DirectionalLight("#fff3e8", 2.15); key.position.set(-1.6, 3.6, 3.2); key.target.position.set(0, .9, 0); key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 6; key.shadow.normalBias = .004; key.shadow.bias = -.0004; Object.assign(key.shadow.camera, { left: -.95, right: .95, top: 1.35, bottom: -1.35, near: 1.5, far: 7.5 });
+    key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 9; key.shadow.intensity = .42; key.shadow.normalBias = .004; key.shadow.bias = -.0004; Object.assign(key.shadow.camera, { left: -.95, right: .95, top: 1.35, bottom: -1.35, near: 1.5, far: 7.5 });
     this.scene.add(key, key.target);
     const rim = new T.DirectionalLight("#ffdcc8", 1.2); rim.position.set(2.4, 2.2, -2.8); this.scene.add(rim);
     const rim2 = new T.DirectionalLight("#f0ecff", .5); rim2.position.set(-2.8, 1.8, -2.2); this.scene.add(rim2);

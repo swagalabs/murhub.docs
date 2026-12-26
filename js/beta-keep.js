@@ -45,7 +45,7 @@
   window.MFKEEP = {
     begun: begun, save: save,
     ask: function () {
-      A.sheet('<h2>Start the demo again?</h2><p class="sub">The app goes back to the first screen, as if it was just installed. The login, bookings and chats on this phone are cleared.</p><div class="stack"><button class="btn" data-again="1">Clear everything</button><button class="btn ghost" data-again="0">Keep my avatar and designs</button><button class="btn ghost" data-close>Cancel</button></div>', function (sh, close) {
+      A.sheet('<h2>Start the demo again?</h2><p class="sub">The app goes back to the first screen, as if it was just installed. The login, bookings and chats on this phone are cleared, and with the first button also the avatar, the designs and the photo.</p><div class="stack"><button class="btn" data-again="1">Clear everything</button><button class="btn ghost" data-again="0">Keep my avatar and designs</button><button class="btn ghost" data-close>Cancel</button></div>', function (sh, close) {
         sh.addEventListener("click", function (e) { var b = e.target.closest("[data-again]"); if (!b) return; close(); again(b.dataset.again === "1"); });
       });
     }
