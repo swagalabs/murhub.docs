@@ -1155,6 +1155,6 @@
     deck();
     applyTheme();
     var start = (location.hash || "").slice(1);
-    go(SCREENS[start] && start !== "blocked" ? start : "splash", {}, "root");
+    go(SCREENS[start] && start !== "blocked" ? start : window.MFKEEP && MFKEEP.begun ? "feed" : "splash", {}, "root");
   });
 })();

@@ -498,6 +498,7 @@
         link("toast", "Privacy policy", "", ' data-msg="Privacy policy opens in the browser"') + "</div>" +
         (S.user ? '<div class="sgroup" style="margin-top:22px"><button class="srow" data-act="logout"><span class="grow"><b>Log out</b></span></button>' +
           '<button class="srow danger" data-act="delete-acc"><span class="grow"><b>Delete account</b></span></button></div>' : "") +
+        '<h3 class="lbl">Demo</h3><div class="sgroup"><button class="srow" data-act="demo-again"><span class="grow"><b>Start the demo again</b><small>Clears what this phone remembers</small></span></button></div>' +
         '<p class="small" style="text-align:center;margin:22px 0 40px">' + A.NAME + " beta · build 6.3</p></div>";
     },
     mount: function (el) {
@@ -553,6 +554,7 @@
           S.settings.dm = v; go("settings", {}, "fade");
         });
       },
+      "demo-again": function () { MFKEEP.ask(); },
       logout: function () { S.user = null; go("feed", {}, "root"); A.toast("Logged out", "user"); },
       "delete-acc": function () {
         A.sheet('<h2>Delete your account?</h2><p class="sub">Your posts, boards, messages and bookings history will be deleted within 30 days. Upcoming bookings are cancelled.</p>' +

@@ -18,6 +18,7 @@ var FILES = [
 "css/beta-tryon.css",
 "js/beta-designs.js",
 "js/beta-tryon.js",
+"js/beta-keep.js",
 "js/vendor/three.min.js",
 "js/avatar/catalog.js",
 "js/avatar/engine.js",

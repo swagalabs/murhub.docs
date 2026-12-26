@@ -18,5 +18,6 @@ export async function getPicture(key) {
   if (memory.has(key)) return memory.get(key);
   try { const blob = await run("readonly", (s) => s.get(key)); if (!blob) return null; const b = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = b.width; c.height = b.height; c.getContext("2d", { willReadFrequently: true }).drawImage(b, 0, 0); b.close(); memory.set(key, c); return c; } catch (e) { return null; }
 }
+export async function forgetPictures() { memory.clear(); await run("readwrite", (s) => s.clear()); }
 /** Drop uploads no tattoo uses any more. Artists' designs (keys that start with "d") stay. */
 export async function keepPictures(keys) { try { const all = await run("readonly", (s) => s.getAllKeys()), gone = all.filter((k) => String(k)[0] === "p" && !keys.includes(k)); if (gone.length) await run("readwrite", (s) => { gone.forEach((k) => s.delete(k)); }); } catch (e) { /* nothing stored */ } }
