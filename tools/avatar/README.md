@@ -61,6 +61,7 @@ Hairstyles and beards refer to points of the model by number, so run `hair.py` a
 - Weight is an estimate from the volume of the figure. Each measurement has a range that depends on the rest of the body; the screen says what it is.
 - Designs that artists upload stay in the browser they were uploaded in. There is no server behind the prototype.
 - Uploads: PNG, JPEG or WebP, a sketch up to 12 MB, a photo up to 40 MB.
+- Old tattoos on an arm or a leg count as skin: `Skin.whole()` in `photo.js` draws two smooth edges along the limb and adds what lies between them and does not look like the background. A grey tattoo on the very edge can still be missed on a grey background.
 - My photo uses no AI and no server. It works best with even light and a background that differs from the skin. The size comes from the avatar's measurements and is an estimate; on a hand, back, chest or neck it uses an average width. If the arm is not found well, drag the tattoo onto it, set **Wrap around**, or switch off **Keep it on the skin**.
 - The video needs `MediaRecorder`. Without it only the pictures are offered.
 - Ageing is a picture of what usually happens: lines spread and pale. It is not a forecast for one person.

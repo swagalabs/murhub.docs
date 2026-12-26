@@ -20,29 +20,40 @@ export const photoFiles = () => ((read() || {}).items || []).map((t) => t.source
 
 // ------------------------------------------------------------------ finding the arm
 
+/** Three equations with three unknowns. */
+function solve(m, b) { const det = (a, b, c, d, e, f, g, h, i) => a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g), D = det(...m) || 1e-9; return [0, 1, 2].map((k) => { const q = m.slice(); for (let i = 0; i < 3; i++) q[3 * i + k] = b[i]; return det(...q) / D; }); }
+/** Squared distance of every pixel to the nearest one that is set. */
+function squares(on, w, h) {
+  const n = Math.max(w, h), f = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1), d = new Float32Array(w * h); for (let i = 0; i < w * h; i++) d[i] = on[i] ? 0 : 1e8;
+  const line = (at, step, m) => { for (let q = 0; q < m; q++) f[q] = d[at + q * step]; let k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20; for (let q = 1; q < m; q++) { let s; do { const p = v[k]; s = (f[q] + q * q - f[p] - p * p) / (2 * (q - p)); } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = 1e20; } k = 0; for (let q = 0; q < m; q++) { while (z[k + 1] < q) k++; d[at + q * step] = (q - v[k]) ** 2 + f[v[k]]; } };
+  for (let x = 0; x < w; x++) line(x, w, h); for (let y = 0; y < h; y++) line(y * w, 1, w); return d;
+}
 /** Works on a small copy of the photo: grows a region of one colour from a point and finds the direction and width of the limb there. */
 export class Skin {
   constructor(photo, side = 400) {
     const k = this.k = side / Math.max(photo.width, photo.height), w = this.w = Math.max(8, Math.round(photo.width * k)), h = this.h = Math.max(8, Math.round(photo.height * k)), c = document.createElement("canvas"); c.width = w; c.height = h;
-    const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(photo, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, n = w * h, soft = (s) => { const o = new Float32Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let a = 0, m = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; a += s[Y * w + X]; m++; } o[y * w + x] = a / m; } return o; };
+    const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(photo, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, n = w * h, soft = (s) => this.soft(s);
     let r = new Float32Array(n), q = new Float32Array(n), l = new Float32Array(n);      // shares of red and green do not change in shade; the light is kept apart as a logarithm
     for (let i = 0; i < n; i++) { const R = d[4 * i], G = d[4 * i + 1], B = d[4 * i + 2], s = R + G + B + 18; r[i] = (R + 6) / s; q[i] = (G + 6) / s; l[i] = Math.log(s); }
     this.r = soft(soft(r)); this.g = soft(soft(q)); this.l = soft(l); this.areas = [];
     const L = soft(this.l), E = this.edge = new Float32Array(n), rough = new Float32Array(n); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; E[i] = Math.hypot(L[i + 1] - L[i - 1], L[i + w] - L[i - w]) / 2; rough[i] = Math.abs(l[i] * 4 - l[i - 1] - l[i + 1] - l[i - w] - l[i + w]); } this.rough = soft(soft(soft(rough)));
     const seen = new Uint8Array(n), wall = this.wall = new Uint8Array(n), st = []; for (let s = 0; s < n; s++) if (E[s] > .045 && !seen[s]) { const own = [s]; seen[s] = 1; st.push(s); while (st.length) { const p = st.pop(); for (const v of [p - 1, p + 1, p - w, p + w, p - w - 1, p - w + 1, p + w - 1, p + w + 1]) if (v >= 0 && v < n && !seen[v] && E[v] > .045) { seen[v] = 1; own.push(v); st.push(v); } } if (own.length > 40) for (const p of own) wall[p] = 1; }      // creases and outlines; hairs and moles are too small to count
   }
+  soft(s) { const { w, h } = this, o = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let a = 0, m = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; a += s[Y * w + X]; m++; } o[y * w + x] = a / m; } return o; }
   /** Is the colour at `i` close to another one? Gloss mixes in white and shade takes it out, so along the way to grey more is allowed than across it, and more still where it is brighter. Walls are nearly always further that way. */
   same(i, r, g, across, back, on) { const dr = this.r[i] - r, dg = this.g[i] - g, x = .333 - r, y = .333 - g, l = Math.max(.055, Math.hypot(x, y)), a = (dr * x + dg * y) / l / l; return Math.abs(dr * y - dg * x) / l < across && a > -back && a < on; }
   /** The place nearest to the middle that looks like skin, smooth and of the right colour, in pixels of the photo. */
   middle() {
     const { w, h } = this, step = 5, W = Math.floor((w - 8) / step), H = Math.floor((h - 8) / step), odd = new Float32Array(W * H); let best = 1e9, at = [w / 2, h / 2];
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (4 + y * step) * w + 4 + x * step; odd[y * W + x] = Math.max(0, Math.abs(this.r[i] - .44) - .05) * 2 + Math.abs(this.g[i] - .315) * 1.6 + Math.max(0, 4.6 - this.l[i]) * .05 + Math.min(.15, this.rough[i] * .6) + this.edge[i] * .6; }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (4 + y * step) * w + 4 + x * step; odd[y * W + x] = this.strange(i) + Math.max(0, 4.6 - this.l[i]) * .05 + Math.min(.15, this.rough[i] * .6) + this.edge[i] * .6; }
     for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) { let s = 0; for (let j = -2; j < 3; j++) for (let i = -2; i < 3; i++) s += odd[(y + j) * W + x + i]; s = s / 25 + Math.hypot(x / W - .5, y / H - .5) * .10; if (s < best) { best = s; at = [4 + x * step, 4 + y * step]; } }      // a patch of 20 pixels, not a single one: it has to lie inside the arm
     return [at[0] / this.k, at[1] / this.k];
   }
+  /** How far a colour is from any skin. */
+  strange(i) { return Math.max(0, Math.abs(this.r[i] - .44) - .05) * 2 + Math.abs(this.g[i] - .315) * 1.6; }
   /** The area a point belongs to; grown once and remembered. */
-  area(x, y, grow = true) {
-    const w = this.w, i = clamp(Math.round(y * this.k), 0, this.h - 1) * w + clamp(Math.round(x * this.k), 0, w - 1); return this.areas.find((a) => a.in[i]) || (grow ? this.grow(i) : null);
+  area(x, y, grow = true, home = null) {
+    const w = this.w, i = clamp(Math.round(y * this.k), 0, this.h - 1) * w + clamp(Math.round(x * this.k), 0, w - 1); const a = this.areas.find((a) => a.in[i]); if (a || !grow) return a || null; return home && this.strange(i) > home.strange + .04 ? home : this.grow(i);      // a design dragged off the arm does not take the table for a new arm
   }
   grow(seed) {
     const { w, h, r, g, l } = this, n = w * h, sx = seed % w, sy = (seed - sx) / w, near = []; for (let y = Math.max(0, sy - 4); y <= Math.min(h - 1, sy + 4); y++) for (let x = Math.max(0, sx - 4); x <= Math.min(w - 1, sx + 4); x++) near.push(y * w + x);
@@ -59,17 +70,47 @@ export class Skin {
     const flood = (from, ok) => { const o = new Uint8Array(n); let t = 0; for (const i of from) if (ok(i) && !o[i]) { o[i] = 1; stack[t++] = i; } while (t) { const p = stack[--t], x = p % w; for (const q of [x ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) if (q >= 0 && q < n && !o[q] && ok(q)) { o[q] = 1; stack[t++] = q; } } return o; };
     const cut = 3, deep = far(raw, 1); let core = near.concat(seed).filter((i) => deep[i] > cut); if (!core.length) { let b = 1e9, at = -1; for (let i = 0; i < n; i++) if (deep[i] > cut) { const e = Math.hypot(i % w - sx, (i / w | 0) - sy); if (e < b) { b = e; at = i; } } if (at >= 0 && b < 16) core = [at]; }
     let piece = core.length ? flood(core, (i) => deep[i] > cut) : raw; if (core.length) { const back = far(piece, 0); piece = piece.map((v, i) => raw[i] && (v || back[i] <= cut + 1) ? 1 : 0); }
+    const a = { in: piece, wall: this.wall, strange: this.strange(seed) }; this.whole(a); piece = a.in;
     const rim = []; for (let x = 0; x < w; x++) rim.push(x, n - w + x); for (let y = 0; y < h; y++) rim.push(y * w, y * w + w - 1); const out = flood(rim, (i) => !piece[i]); let size = 0; for (let i = 0; i < n; i++) { if (!piece[i] && !out[i]) piece[i] = 1; size += piece[i]; }      // hairs, moles, a watch face
-    const a = { in: piece, size: size / n }; if (this.areas.length > 11) this.areas.shift(); this.areas.push(a); return a;
+    a.size = size / n; if (this.areas.length > 11) this.areas.shift(); this.areas.push(a); return a;
+  }
+  /** Old tattoos, glare and deep shade are not skin by their colour. On an arm or a leg they lie between its two smooth edges and do not look like the background next to them; this adds them to the area. */
+  whole(a) {
+    const { w, h, r, g, l } = this, n = w * h, M = a.in, flat = this.flat || (this.flat = this.soft(this.soft(this.soft(l)))); let c = 0, mx = 0, my = 0, xx = 0, yy = 0, xy = 0; for (let i = 0; i < n; i++) if (M[i]) { const x = i % w, y = (i - x) / w; c++; mx += x; my += y; xx += x * x; yy += y * y; xy += x * y; }
+    if (c < n * .02) return; mx /= c; my /= c; xx = xx / c - mx * mx; yy = yy / c - my * my; xy = xy / c - mx * my; const turn = Math.atan2(2 * xy, xx - yy) / 2, half = (xx + yy) / 2, d = Math.hypot((xx - yy) / 2, xy), long = Math.sqrt((half + d) / Math.max(1, half - d)); if (long < 2.1) return;      // a back or a chest has no two edges to go by
+    const ux = Math.cos(turn), uy = Math.sin(turn), T = Math.ceil(Math.hypot(w, h) / 2), N = 2 * T + 1, top = new Float32Array(N).fill(-1e9), low = new Float32Array(N).fill(1e9), has = new Uint16Array(N), bin = (x, y) => Math.round(((x - mx) * ux + (y - my) * uy) / 2) + T, side = (x, y) => (y - my) * ux - (x - mx) * uy;
+    for (let i = 0; i < n; i++) if (M[i]) { const x = i % w, y = (i - x) / w, o = bin(x, y), v = side(x, y); if (o < 0 || o >= N) continue; has[o]++; if (v > top[o]) top[o] = v; if (v < low[o]) low[o] = v; }
+    const wide = []; for (let o = 0; o < N; o++) if (has[o] > 2) wide.push(top[o] - low[o]); wide.sort((p, q) => p - q); const R = wide[Math.floor(wide.length * .6)] / 2; if (!(R > 5)) return;
+    const open = (o, v) => { const x = mx + (o - T) * 2 * ux - v * uy, y = my + (o - T) * 2 * uy + v * ux; return x < 3 || y < 3 || x > w - 4 || y > h - 4; };
+    // a smooth edge that rests on the outermost skin: a local curve that hardly gives way outwards and easily inwards
+    const edge = (e, sign) => { const out = new Float32Array(N).fill(NaN), P = []; for (let o = 0; o < N; o += 2) if (has[o] > 2 && !open(o, e[o])) P.push([2 * (o - T), sign * e[o]]); if (P.length < 8) return out; const reach = 3.2 * R;
+      for (let o = 0; o < N; o += 6) { const at = 2 * (o - T), Q = P.filter((p) => Math.abs(p[0] - at) < reach * 1.6); if (Q.length < 6) continue; let A = 0, B = 0, K = 0; for (let pass = 0; pass < 14; pass++) { const S = new Float64Array(8); for (const [x, y] of Q) { const t = (x - at) / reach, k = Math.exp(-2 * t * t) * (!pass ? 1 : y > A + B * t + K * t * t ? 1 : .01); S[0] += k; S[1] += k * t; S[2] += k * t * t; S[3] += k * t * t * t; S[4] += k * t * t * t * t; S[5] += k * y; S[6] += k * y * t; S[7] += k * y * t * t; } const m = S[0] * .25; [A, B, K] = solve([S[0], S[1], S[2], S[1], S[2] + m * .02, S[3], S[2], S[3], S[4] + m], [S[5], S[6], S[7]]); } out[o] = sign * A; } for (let o = 0; o + 6 < N; o += 6) for (let i = 1; i < 6; i++) out[o + i] = mix(out[o], out[o + 6], i / 6); return out; };
+    const E = edge(top, 1), F = edge(low, -1), zone = new Uint8Array(n), far = new Uint8Array(n); for (let i = 0; i < n; i++) { if (M[i]) continue; const x = i % w, y = (i - x) / w, o = bin(x, y), v = side(x, y); if (!(o >= 0 && o < N) || isNaN(E[o]) || isNaN(F[o])) { far[i] = 1; continue; } if (v < E[o] + 1 && v > F[o] - 1) zone[i] = 1; else if (v > E[o] + 5 || v < F[o] - 5) far[i] = 1; }
+    const gap = squares(M, w, h), most = (1.6 * R) ** 2, least = (1.2 * R) ** 2; let seeds = 0; for (let i = 0; i < n; i++) if (far[i] && gap[i] > least) seeds++; if (seeds > n * .04) for (let i = 0; i < n; i++) if (gap[i] <= least) far[i] = 0;
+    // what the background looks like: cells of 16 pixels far from the skin; a colour that few of them share is not background
+    const C = 16, cw = Math.ceil(w / C), sum = new Map(); for (let i = 0; i < n; i++) if (far[i]) { const x = i % w, y = (i - x) / w, c = (y / C | 0) * cw + (x / C | 0); let q = sum.get(c); if (!q) sum.set(c, q = [0, 0, 0, 0]); q[0]++; q[1] += r[i]; q[2] += g[i]; q[3] += flat[i]; }
+    const cells = [...sum].filter(([, q]) => q[0] > 80).map(([c, q]) => [(c % cw + .5) * C, ((c / cw | 0) + .5) * C, q[1] / q[0], q[2] / q[0], q[3] / q[0]]); if (cells.length < 12) return; const spread = 2 * (.3 * Math.max(w, h)) ** 2;
+    const weights = [], weigh = (c) => { if (weights[c]) return weights[c]; const x = (c % cw + .5) * C, y = ((c / cw | 0) + .5) * C, k = weights[c] = Float32Array.from(cells, (q) => Math.exp(-((q[0] - x) ** 2 + (q[1] - y) ** 2) / spread)); k.all = k.reduce((a, b) => a + b, 0); return k; };
+    let odd = new Float32Array(n); const black = new Uint8Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (M[i]) { odd[i] = 1; continue; } if (gap[i] > most) continue; const j = (y & 1 ? i - w : i) - (x & 1); if (j !== i && !M[j] && gap[j] <= most && !zone[j] === !zone[i]) { odd[i] = odd[j]; black[i] = black[j]; continue; }
+      const inside = zone[i], dc = (inside ? .024 : .04) ** 2, up = inside ? .24 : .35; if (!inside && l[i] < 4.6) continue; const c = (y / C | 0) * cw + (x / C | 0), k = weigh(c); let like = 0, dark = 0; for (let j = 0; j < cells.length; j++) { const q = cells[j], d = flat[i] - q[4], u = r[i] - q[2], v = g[i] - q[3], e = u * u + v * v; if (d < up && e < (d < -.5 ? .0036 : dc)) { like += k[j]; if (d < -.4) dark += k[j]; } }
+      if (like < .09 * k.all) odd[i] = 1; else if (inside && like - dark < .09 * k.all) black[i] = 1; }
+    odd = this.soft(this.soft(odd)); const add = new Uint8Array(n), seen = new Uint8Array(n), st = []; for (let i = 0; i < n; i++) if (!M[i] && odd[i] > .5) add[i] = 1;
+    // a patch needs skin on a good part of its border and beside it on the same cut: a sleeve or a sock has neither
+    const patches = (set, least) => { seen.fill(0); for (let s = 0; s < n; s++) if (set[s] && !seen[s]) { const own = [s]; let skin = 0, other = 0, beside = 0; seen[s] = 1; st.push(s); while (st.length) { const p = st.pop(), x = p % w, o = bin(x, (p - x) / w); if (has[o] > .2 * (E[o] - F[o])) beside++; for (const q of [x ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) { if (q < 0 || q >= n) continue; if (set[q]) { if (!seen[q]) { seen[q] = 1; own.push(q); st.push(q); } } else if (M[q] || add[q]) skin++; else other++; } } if (skin < least * (skin + other) || beside < .6 * own.length) for (const p of own) set[p] = 0; } };
+    patches(add, .25); const ring = this.soft(this.soft(Float32Array.from(M, (v, i) => v || add[i] || black[i]))); for (let i = 0; i < n; i++) black[i] = zone[i] && !M[i] && !add[i] && ring[i] > .5 ? 1 : 0; patches(black, .6); for (let i = 0; i < n; i++) if (black[i]) add[i] = 1;      // black next to the limb is mostly its shadow, black with skin around it is a tattoo
+    let more = 0; for (let i = 0; i < n; i++) more += add[i]; if (more > c * .004) { let m = Float32Array.from(M, (v, i) => v || add[i]); m = this.soft(this.soft(m)); a.in = Uint8Array.from(m, (v, i) => v > .5 || M[i] ? 1 : 0); }
+    // lines inside a limb are drawings, not creases, unless they run along most of it
+    const wall = a.wall = new Uint8Array(n), old = squares(add, w, h); seen.fill(0); for (let s = 0; s < n; s++) if (this.wall[s] && a.in[s] && !seen[s]) { const own = [s]; let from = 1e9, to = -1e9, drawn = 0; seen[s] = 1; st.push(s); while (st.length) { const p = st.pop(), x = p % w, o = bin(x, (p - x) / w); from = Math.min(from, o); to = Math.max(to, o); if (old[p] < 20) drawn++; for (const q of [x ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) if (q >= 0 && q < n && this.wall[q] && a.in[q] && !seen[q]) { seen[q] = 1; own.push(q); st.push(q); } } if ((to - from) * 2 > 5 * R && drawn < .1 * own.length) for (const p of own) wall[p] = 1; }
+    if (more > c * .004) { a.turn = (turn + Math.PI * 1.5) % Math.PI; a.R = R; }
   }
   /** Distance to the edge of an area or to a crease, in pixels of the small copy. The border of the photo is not an edge: the arm goes on there. */
   depth(area) {
-    if (area.depth) return area.depth; const { w, h, wall } = this, n = w * h, d = area.depth = new Float32Array(n).fill(1e4), near = (i, j, l) => { if (d[j] + l < d[i]) d[i] = d[j] + l; }; for (let i = 0; i < n; i++) if (!area.in[i] || wall[i]) d[i] = 0;
+    if (area.depth) return area.depth; const { w, h } = this, wall = area.wall, n = w * h, d = area.depth = new Float32Array(n).fill(1e4), near = (i, j, l) => { if (d[j] + l < d[i]) d[i] = d[j] + l; }; for (let i = 0; i < n; i++) if (!area.in[i] || wall[i]) d[i] = 0;
     for (let i = 0; i < n; i++) { const x = i % w; if (x) near(i, i - 1, 1); if (i >= w) { near(i, i - w, 1); if (x) near(i, i - w - 1, 1.41); if (x < w - 1) near(i, i - w + 1, 1.41); } } for (let i = n - 1; i >= 0; i--) { const x = i % w; if (x < w - 1) near(i, i + 1, 1); if (i < n - w) { near(i, i + w, 1); if (x) near(i, i + w - 1, 1.41); if (x < w - 1) near(i, i + w + 1, 1.41); } } return d;
   }
   /** The line along the limb near a point and half of its width: {a: angle of the cross-section, x, y: a point of the line, R, open}. Pixels of the photo. */
   limb(x, y, area, upright = false) {
-    const { w, h, k, wall } = this, M = area.in, run = (px, py, dx, dy) => { let miss = 0; for (let t = 1; ; t++) { const ix = Math.round(px + dx * t), iy = Math.round(py + dy * t); if (ix < 0 || iy < 0 || ix >= w || iy >= h) return [t, 1]; if (!M[iy * w + ix] || wall[iy * w + ix]) { if (++miss > 2) return [t - 2, 0]; } else miss = 0; } }, inside = (px, py) => { const ix = Math.round(px), iy = Math.round(py); return ix >= 0 && iy >= 0 && ix < w && iy < h && M[iy * w + ix]; };
+    const { w, h, k } = this, wall = area.wall, M = area.in, run = (px, py, dx, dy) => { let miss = 0; for (let t = 1; ; t++) { const ix = Math.round(px + dx * t), iy = Math.round(py + dy * t); if (ix < 0 || iy < 0 || ix >= w || iy >= h) return [t, 1]; if (!M[iy * w + ix] || wall[iy * w + ix]) { if (++miss > 2) return [t - 2, 0]; } else miss = 0; } }, inside = (px, py) => { const ix = Math.round(px), iy = Math.round(py); return ix >= 0 && iy >= 0 && ix < w && iy < h && M[iy * w + ix]; };
     let X = x * k, Y = y * k; if (!inside(X, Y) || area.size < .004) return null; let best = null;
     const d = this.depth(area); for (let i = 0, p = Math.min(h - 1, Math.round(Y)) * w + Math.min(w - 1, Math.round(X)); i < 200; i++) {      // from the side of the limb to its middle, where the distance to the edge stops growing
       let q = -1, up = .5; const px = p % w; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const j = p + dy * w + dx; if (px + dx < 0 || px + dx >= w || j < 0 || j >= w * h) continue; const g = (d[j] - d[p]) / Math.hypot(dx, dy); if (g > up) { up = g; q = j; } } if (q < 0) { X = p % w; Y = (p - X) / w; break; } p = q;
@@ -78,9 +119,10 @@ export class Skin {
       const a = i * Math.PI / 36, nx = Math.cos(a), ny = Math.sin(a); let sum = 0, c = 0, open = 0; for (const o of [-16, -8, 0, 8, 16]) { const px = X - ny * o, py = Y + nx * o; if (!inside(px, py)) continue; const p = run(px, py, nx, ny), q = run(px, py, -nx, -ny); sum += p[0] + q[0] + (p[1] + q[1]) * w * .12; c++; if (!o) open = p[1] + q[1]; }
       if (c && (!best || sum / c < best.W)) best = { a, W: sum / c, open };
     }
-    const cuts = (a) => { const nx = Math.cos(a), ny = Math.sin(a), l = []; for (let j = -9; j <= 9; j++) { const o = j / 9 * clamp(best.W * .7, 10, 70), px = X - ny * o, py = Y + nx * o; if (!inside(px, py)) continue; const p = run(px, py, nx, ny), q = run(px, py, -nx, -ny); l.push({ o, m: (p[0] - q[0]) / 2, W: p[0] + q[0], open: p[1] + q[1] }); } return l; }, med = (l) => l.sort((p, q) => p - q)[l.length >> 1];
+    const cuts = (a) => { const nx = Math.cos(a), ny = Math.sin(a), l = []; for (let j = -9; j <= 9; j++) { const o = j / 9 * clamp(best.W * .7, 10, 70), px = X - ny * o, py = Y + nx * o; if (!inside(px, py)) continue; const p = run(px, py, nx, ny), q = run(px, py, -nx, -ny); l.push({ o, m: (p[0] - q[0]) / 2, W: p[0] + q[0], open: p[1] + q[1], p: p[0], q: q[0], right: p[1], left: q[1] }); } return l; }, med = (l) => l.sort((p, q) => p - q)[l.length >> 1];
     if (!best) return null; let a = best.a; for (let pass = 0; pass < 2 && !upright; pass++) { const l = cuts(a), s = []; for (let i = 0; i < l.length; i++) for (let j = i + 4; j < l.length; j++) if (!l[i].open && !l[j].open) s.push((l[j].m - l[i].m) / (l[j].o - l[i].o)); if (s.length > 6) a -= clamp(Math.atan(med(s)), -.5, .5); }      // the middles of the cuts lie on the axis
-    const l = cuts(a), full = l.filter((c) => !c.open), use = full.length > 3 ? full : l, m = med(use.map((c) => c.m)), R = med(use.map((c) => c.W)) / 2; return { a, x: (X + Math.cos(a) * m) / k, y: (Y + Math.sin(a) * m) / k, R: Math.max(4, R) / k, open: full.length < 4 };
+    let l = cuts(a), full = l.filter((c) => !c.open); if (full.length < 4 && area.turn != null) { a = area.turn; l = cuts(a); full = l.filter((c) => !c.open); if (full.length < 4) l.forEach((c) => { if (c.right !== c.left) c.m = c.right ? area.R - c.q : c.p - area.R; c.W = Math.max(c.W, 2 * area.R); }); }      // where the photo cuts the limb off, the whole of it tells the direction
+    const use = full.length > 3 ? full : l, m = med(use.map((c) => c.m)), R = med(use.map((c) => c.W)) / 2; return { a, x: (X + Math.cos(a) * m) / k, y: (Y + Math.sin(a) * m) / k, R: Math.max(4, R) / k, open: full.length < 4 };
   }
   /** All areas in use as one soft picture for the shader. */
   paint(areas, c) {
@@ -185,7 +227,7 @@ export function openPhoto(k) {
   async function inkFor(t) { const id = JSON.stringify([t.source, !!t.black]); if (!inks.has(id)) { const c = await k.paint(t.source, !!t.black); if (!c) return null; inks.set(id, c); } return inks.get(id); }
   async function apply(s) {
     S.part = s.part; S.ppc = board.ppc = s.ppc; S.hold = s.hold; board.shared.uHold.value = s.hold ? 1 : 0; const made = []; for (const t of s.items) { const ink = await inkFor(t).catch(() => null); if (ink) made.push([ink, t]); } if (!open || !board) return;
-    board.choose(null); board.items.slice().forEach((t) => board.remove(t)); for (const [ink, t] of made) { const x = board.add(ink, { ...t }); x.area = board.skin.area(t.x, t.y); } board.mask();
+    board.choose(null); board.items.slice().forEach((t) => board.remove(t)); const skin = board.skin, home = made.length ? skin.area(...skin.middle()) : null; for (const [ink, t] of made) { const x = board.add(ink, { ...t }); x.area = skin.area(t.x, t.y, true, home); } board.mask();
   }
   async function undo() { if (!past.length || busy) return; busy = true; try { now = past.pop(); await apply(JSON.parse(now)); save(); draw(); } finally { busy = false; } }
 
@@ -203,7 +245,7 @@ export function openPhoto(k) {
 
   // ---------------------------------------------------------------- designs on it
   function fitTo(t, now, grow) {
-    const s = board.skin, a = s.area(t.x, t.y, grow); if (a && a !== t.area) { t.area = a; board.mask(); } const f = a && s.limb(t.x, t.y, a, t.round <= .6); if (!f) { if (!t.fit) t.fit = { a: 0, x: t.x, y: t.y, R: board.pic.width * .3 }; return; }
+    const s = board.skin, a = s.area(t.x, t.y, grow, t.area); if (a && a !== t.area) { t.area = a; board.mask(); } const f = a && s.limb(t.x, t.y, a, t.round <= .6); if (!f) { if (!t.fit) t.fit = { a: 0, x: t.x, y: t.y, R: board.pic.width * .3 }; return; }
     const g = { a: f.a, x: f.x, y: f.y, R: f.R * 1.04 }; if (now) { t.fit = g; t.goal = null; } else t.goal = g; board.touch();
   }
   async function put(o) {
