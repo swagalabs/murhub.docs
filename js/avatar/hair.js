@@ -13,13 +13,13 @@ export function hairGeometry({ info: s, arrays }) {
   const path = A("path"), nor = A("nor"), width = A("width"), tone = A("tone"), occ = A("occ"), thick = A("thick"), ids = A("ids"), w = A("w"), bone = A("bone"), bwt = A("bw"), I = new Uint32Array(n * (K - 1) * (COLS - 1) * 6);
   const pt = (o, c) => s.lo[c] + path[3 * o + c] / 65535 * (s.hi[c] - s.lo[c]); let q = 0;
   const al = new Float32Array(K);
-  for (let l = 0; l < n; l++) { for (let k = 1; k < K; k++) { const a = l * K + k - 1, b = a + 1; al[k] = al[k - 1] + Math.hypot(pt(b, 0) - pt(a, 0), pt(b, 1) - pt(a, 1), pt(b, 2) - pt(a, 2)); } for (let k = 0; k < K; k++) {
+  for (let l = 0; l < n; l++) { const dome = Math.min(1, thick[l] / 255 / .45); for (let k = 1; k < K; k++) { const a = l * K + k - 1, b = a + 1; al[k] = al[k - 1] + Math.hypot(pt(b, 0) - pt(a, 0), pt(b, 1) - pt(a, 1), pt(b, 2) - pt(a, 2)); } for (let k = 0; k < K; k++) {
     const o = l * K + k, a = l * K + Math.max(0, k - 1), b = l * K + Math.min(K - 1, k + 1);
     let tx = pt(b, 0) - pt(a, 0), ty = pt(b, 1) - pt(a, 1), tz = pt(b, 2) - pt(a, 2), m = Math.hypot(tx, ty, tz) || 1; tx /= m; ty /= m; tz /= m;
     let nx = nor[3 * o] / 127, ny = nor[3 * o + 1] / 127, nz = nor[3 * o + 2] / 127, d = nx * tx + ny * ty + nz * tz; nx -= tx * d; ny -= ty * d; nz -= tz * d; m = Math.hypot(nx, ny, nz) || 1; nx /= m; ny /= m; nz /= m;
     const sx = ty * nz - tz * ny, sy = tz * nx - tx * nz, sz = tx * ny - ty * nx, W = width[o] / 255 * .04 * .5, H = W * thick[l] / 255 * 1.6;
     for (let c = 0; c < COLS; c++) {
-      const v = o * COLS + c, u = 2 * c / (COLS - 1) - 1, h = H * (1 - 1.7 * u * u), sl = u * .95;
+      const v = o * COLS + c, u = 2 * c / (COLS - 1) - 1, h = H * (1 - 1.7 * u * u), sl = u * .95 * dome;
       P[3 * v] = pt(o, 0) + sx * u * W + nx * h; P[3 * v + 1] = pt(o, 1) + sy * u * W + ny * h; P[3 * v + 2] = pt(o, 2) + sz * u * W + nz * h;
       const f = Math.hypot(1, sl); N[3 * v] = (nx + sx * sl) / f; N[3 * v + 1] = (ny + sy * sl) / f; N[3 * v + 2] = (nz + sz * sl) / f;
       F[3 * v] = tx; F[3 * v + 1] = ty; F[3 * v + 2] = tz; S[4 * v] = al[k] / al[K - 1]; S[4 * v + 1] = c / (COLS - 1); S[4 * v + 2] = tone[l] / 255; S[4 * v + 3] = occ[o] / 255 * (1 - .22 * u * u);
@@ -57,7 +57,7 @@ export function nailGeometry(info, male, shape, length) {
     for (let i = 0; i <= Y; i++) { const d = (bed + free) * i / Y, e = Math.max(0, (d - bed) / free), k = Math.min(1, d / (bed * .28)), h = w * Math.sqrt(Math.max(.12, 1 - (1 - k) ** 2)) * half(e, d > bed + 1e-6);
       for (let j = 0; j <= X; j++) { const u = 2 * j / X - 1, x = u * h, lift = Math.sqrt(Math.max(0, r * r - x * x * .92)) + .00050 - .10 * r * Math.max(0, .25 - d / bed) - e * free * .10 - .16 * r * Math.max(0, d / bed - .55) * (d <= bed ? 1 : 0) - (d > bed ? .16 * r * .45 : 0);
         const p = c.clone().addScaledVector(ax, d).addScaledVector(s, x).addScaledVector(up, lift), n = up.clone().multiplyScalar(lift).addScaledVector(s, x).normalize(); P.push(p.x * side, p.y, p.z); N.push(n.x * side, n.y, n.z); U.push(u, i / Y, fi + (side > 0 ? 0 : 5)); } }
-    for (let i = 0; i < Y; i++) for (let j = 0; j < X; j++) { const q = first + i * (X + 1) + j, t = q + X + 1; I.push(q, q + 1, t + 1, q, t + 1, t); }
+    for (let i = 0; i < Y; i++) for (let j = 0; j < X; j++) { const q = first + i * (X + 1) + j, t = q + X + 1; I.push(...(side > 0 ? [q, q + 1, t + 1, q, t + 1, t] : [q, t + 1, q + 1, q, t, t + 1])); }
   });
   const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(N, 3)); g.setAttribute("nail", new T.Float32BufferAttribute(U, 3)); g.setIndex(I); return g;
 }

@@ -3,13 +3,15 @@ import * as T from "../vendor/three.min.js";
 import { Body, fetchPack } from "./model.js";
 import { skinMaterial, clothMaterial, eyeMaterial, hairMaterial, nailMaterial } from "./materials.js";
 import { loadHair, hairGeometry, lashGeometry, nailGeometry } from "./hair.js";
-import { DEFAULT_LOOK, colorOf, CATALOG } from "./catalog.js";
+import { Clothes } from "./clothes.js";
+import { DEFAULT_LOOK, colorOf, CATALOG, POSES } from "./catalog.js";
 
 export const VIEWS = {
   full: { at: [0, .905, 0], h: 2.02, yaw: 18 }, body: { at: [0, 1.05, 0], h: 1.25, yaw: 18 }, face: { at: [0, 1.580, .02], h: .335, yaw: 14 }, hair: { at: [0, 1.555, 0], h: .50, yaw: 28 },
   chest: { at: [0, 1.27, 0], h: .62, yaw: 8 }, back: { at: [0, 1.20, 0], h: .80, yaw: 180 }, hips: { at: [0, .90, 0], h: .62, yaw: 180 },
-  armL: { at: [.215, 1.13, 0], h: .66, yaw: 70 }, armR: { at: [-.215, 1.13, 0], h: .66, yaw: -70 }, legs: { at: [0, .45, 0], h: 1.05, yaw: 24 }, hand: { at: [.250, .790, .055], h: .27, yaw: 60 }
+  armL: { at: [.215, 1.13, 0], h: .66, yaw: 70 }, armR: { at: [-.215, 1.13, 0], h: .66, yaw: -70 }, legs: { at: [0, .45, 0], h: 1.05, yaw: 24 }, hand: { at: [.250, .790, .055], h: .27, yaw: 60, bone: "handL" }
 };
+const LID = .10;      // how far the upper lids rest over the eye
 const rad = (d) => d * Math.PI / 180, lerp = (a, b, t) => a + (b - a) * t;
 
 export class AvatarEngine {
@@ -20,7 +22,7 @@ export class AvatarEngine {
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(22, 1, .05, 30);
     this.view = { at: new T.Vector3(...VIEWS.full.at), h: VIEWS.full.h, yaw: rad(VIEWS.full.yaw), pitch: 0 }; this.goal = { at: this.view.at.clone(), h: this.view.h, yaw: this.view.yaw, pitch: 0 };
     this.lights(); this.time = 0; this.still = 0; this.blink = 2; this.frames = 0; this.shapes = {}; this.running = false; this.look = { x: 0, y: 0 };
-    this.layers = [];
+    this.layers = []; this.joints = Object.fromEntries(Object.entries(POSES[0].at).map(([k, v]) => [k, [...v]])); this.stance = POSES[0]; this.posing = 0;
   }
 
   lights() {
@@ -48,7 +50,7 @@ export class AvatarEngine {
     this.clothMesh = body.mesh(this.clothGeometry(), this.cloth); this.clothMesh.receiveShadow = true; root.add(this.clothMesh);
     this.eyeMat = eyeMaterial(); this.eyes = [1, -1].map((s) => { const m = new T.Mesh(new T.SphereGeometry(1, 48, 32), this.eyeMat); m.userData.side = s; body.bones.head.add(m); return m; });
     this.hairMat = hairMaterial(); this.nailMat = nailMaterial(); this.lashMat = new T.MeshBasicMaterial({ color: "#1a100c", side: T.DoubleSide });
-    this.pose(0); this.placeEyes();
+    this.clothes = new Clothes(this); this.pose(0); this.placeEyes();
     return this;
   }
 
@@ -63,9 +65,10 @@ export class AvatarEngine {
     U.uShadowA.value = L.shadow ? .8 : 0; if (L.shadow) set(U.uShadow, colorOf("shadow", L.shadow)); U.uLiner.value = L.liner ? 1 : 0;
     const brow = CATALOG.brows.find((b) => b.id === L.brows) || CATALOG.brows[0]; U.uBrowShape.value.set(...brow.shape); U.uBrow.value.set(hair).lerp(new T.Color("#1c110b"), .55);
     set(this.hairMat.userData.uniforms.uHair, hair); set(this.hairMat.userData.uniforms.uTips, tips); this.hairMat.userData.uniforms.uMix.value = L.hairTips ? 1 : 0;
-    U.uScalpColor.value.set(hair).multiplyScalar(.55); U.uScalp.value = L.hair === "bald" ? 0 : L.hair === "buzz" ? .82 : 1;
+    U.uScalpColor.value.set(hair).multiplyScalar(.55); U.uScalp.value = L.hair === "bald" ? 0 : L.hair === "buzz" ? .90 : 1;
     set(this.eyeMat.userData.uniforms.uIris, colorOf("eyes", L.eyes));
-    const C = this.cloth.userData.uniforms; C.uTop.value = L.top ? 1 : 0; C.uBottom.value = L.bottom ? 1 : 0; C.uBoxer.value = (L.shape.male || 0) > .5 ? 1 : 0; set(C.uCloth, colorOf("cloth", L.cloth)); this.clothMesh.visible = !!(L.top || L.bottom);
+    const C = this.cloth.userData.uniforms; C.uTop.value = L.top && !L.wearTop ? 1 : 0; C.uBottom.value = L.bottom && !L.wearBottom ? 1 : 0; C.uBoxer.value = (L.shape.male || 0) > .5 ? 1 : 0; set(C.uCloth, colorOf("cloth", L.cloth)); this.clothMesh.visible = !!(C.uTop.value || C.uBottom.value);
+    const fabric = (id) => ({ color: colorOf("fabric", id), denim: /denim|night/.test(id) }); this.clothes.wear(L.wearTop, L.wearBottom, { top: fabric(L.topColor), bottom: fabric(L.bottomColor) });
     if (ch("lashes")) { this.take("lash"); const q = CATALOG.lashes.find((x) => x.id === L.lashes); if (q && q.length) { const g = lashGeometry(this.body.info, q), e = this.body.info.eye.centre; this.put("lash", g, this.lashMat, ...this.body.bind(g.attributes.position.array, (x, y, z) => Math.hypot(Math.abs(x) - e[0], y - e[1], z - e[2]) < .021)); this.parts.lash.userData.worn.lash = true; } }
     if (ch("nailShape") || ch("nailLength")) { this.take("nails"); this.body.shape({}); const g = nailGeometry(this.body.info, 0, L.nailShape, L.nailLength); this.put("nails", g, this.nailMat, ...this.body.bind(g.attributes.position.array, (x, y) => y < .84 && Math.abs(x) > .2), true); this.setShape(L.shape, L.height); }
     const NU = this.nailMat.userData.uniforms, fin = ["gloss", "matte", "glitter", "chrome", "french", "ombre"].indexOf(L.nailFinish); set(NU.uNail, L.nails ? colorOf("nails", L.nails) : tone.nail); NU.uFinish.value = L.nails ? fin : 0;
@@ -102,20 +105,26 @@ export class AvatarEngine {
     this.body.lids(this.eyes.map((m) => ({ y: m.position.y + h[1] + this.body.lift, z: m.position.z + h[2] })));
   }
 
-  /** Idle pose: weight on one leg, soft arms, breathing. `k` 0 gives the resting frame used while placing a tattoo. */
-  pose(t, k = 1) {
-    const b = this.body.bones, s = (f, p = 0) => Math.sin(t * f + p) * k, br = s(1.5);
-    b.root.rotation.set(0, rad(-2), rad(1.1)); b.spine.rotation.set(rad(-.5 + .35 * br), rad(1.5 + .5 * s(.6)), rad(-2.0 + .25 * s(.6)));
-    b.chest.rotation.set(rad(.4 - .6 * br), rad(1.5), rad(-.6)); b.chest.scale.setScalar(1 + .0022 * br);
-    b.neck.rotation.set(rad(1.2 + .2 * br), rad(-1), rad(1.2)); b.head.rotation.set(rad(-1.2 + 1.0 * s(.5, 1)) + this.look.y * .35, rad(-1 + 2.2 * s(.37)) + this.look.x * .45, rad(1.6 + .8 * s(.43, 2)));
-    b.armL.rotation.set(rad(3 + .5 * br), 0, rad(-6.5 + .5 * br)); b.armR.rotation.set(rad(1 + .5 * br), 0, rad(8.5 - .5 * br));
-    b.foreL.rotation.set(rad(-9 + .6 * br), 0, rad(-2)); b.foreR.rotation.set(rad(-5 + .6 * br), 0, rad(3)); b.handL.rotation.set(0, 0, rad(-1)); b.handR.rotation.set(0, 0, rad(1));
-    b.legL.rotation.set(rad(-.6), rad(6), rad(1.0)); b.legR.rotation.set(rad(.5), rad(-3), rad(-1.6));
+  /** Change how the figure stands; it moves there within half a second unless `now`. */
+  stand(id, now) {
+    const p = POSES.find((x) => x.id === id) || POSES[0]; if (p === this.stance && !now) return; this.stance = p; this.posing = 1; if (now) { this.posing = 0; for (const k in p.at) this.joints[k] = [...p.at[k]]; if (this.body) this.pose(this.time, this.still); } this.touch();
+  }
+  /** Idle motion on top of the stance: breathing and small shifts of weight. `k` 0 gives the resting frame used while placing a tattoo. */
+  pose(t, k = 1, joints = this.joints) {
+    const b = this.body.bones, s = (f, p = 0) => Math.sin(t * f + p) * k, br = s(1.5), add = { spine: [.35 * br, .5 * s(.6), .35 * s(.6)], chest: [-.6 * br, 0, 0], neck: [.2 * br, 0, 0], head: [1.0 * s(.5, 1), 2.2 * s(.37), .8 * s(.43, 2)], armL: [.5 * br, 0, .5 * br], armR: [.5 * br, 0, -.5 * br], foreL: [.6 * br, 0, 0], foreR: [.6 * br, 0, 0] };
+    for (const n in joints) { const j = joints[n], a = add[n] || [0, 0, 0]; b[n].rotation.set(rad(j[0] + a[0]), rad(j[1] + a[1]), rad(j[2] + a[2])); }
+    this.skin.userData.uniforms.uRaised.value = Math.max(0, Math.min(1, joints.armL[2] / 100)); b.chest.scale.setScalar(1 + .0022 * br); b.head.rotation.x += this.look.y * .35; b.head.rotation.y += this.look.x * .45;
+  }
+  /** Where a view written for the first stance goes in another one: the camera stays with the limb. */
+  carry(v) {
+    const b = this.body.bones[v.bone]; if (!b || this.stance === POSES[0]) return v; const world = (p) => { this.pose(0, 0, p.at); this.body.root.updateMatrixWorld(true); return b.matrixWorld.clone(); };
+    const k = this.scale || 1, m = world(POSES[0]).invert().premultiply(world(this.stance)), at = new T.Vector3(v.at[0], v.at[1] + this.body.stretch(v.at[1]), v.at[2]).multiplyScalar(k).applyMatrix4(m).divideScalar(k), d = new T.Vector3(Math.sin(rad(v.yaw)), 0, Math.cos(rad(v.yaw))).transformDirection(m); this.pose(this.time, this.still); this.body.root.updateMatrixWorld(true);
+    return { at: at.toArray(), held: true, h: v.h, yaw: Math.atan2(d.x, d.z) * 180 / Math.PI, pitch: Math.max(-20, Math.min(40, Math.asin(d.y) * 180 / Math.PI)) };
   }
 
   /** Views are written for the resting figure and follow the person's height. The whole figure is always seen from the same place, so taller looks taller. */
   setView(name, now) {
-    const v = typeof name === "string" ? VIEWS[name] : name, g = this.goal, k = this.scale || 1; this.viewing = typeof name === "string" ? name : null;
+    let v = typeof name === "string" ? VIEWS[name] : name; if (v.bone && this.body) v = this.carry(v); const g = this.goal, k = this.scale || 1; this.viewing = typeof name === "string" ? name : null;
     if (name === "full") { g.h = Math.max(2.04, (this.tall || 168) / 100 * 1.09); g.at.set(0, g.h / 2 - .085, 0); } else { g.at.set(v.at[0] * k, (v.at[1] + (v.held ? 0 : this.body ? this.body.stretch(v.at[1]) : 0)) * k, v.at[2] * k); g.h = v.h * k; }
     let y = rad(v.yaw); while (y - this.view.yaw > Math.PI) y -= 2 * Math.PI; while (y - this.view.yaw < -Math.PI) y += 2 * Math.PI; g.yaw = y; g.pitch = rad(v.pitch || 0); if (now) { this.view.at.copy(g.at); Object.assign(this.view, { h: g.h, yaw: g.yaw, pitch: g.pitch }); } this.touch(); }
   /** Finish a camera move at once. */
@@ -142,10 +151,11 @@ export class AvatarEngine {
     // the head turns a little towards the viewer, the eyes a little more
     let y = v.yaw % (2 * Math.PI); if (y > Math.PI) y -= 2 * Math.PI; if (y < -Math.PI) y += 2 * Math.PI; const front = Math.max(0, 1 - Math.abs(y) / 1.5) * this.still;
     this.look.x = lerp(this.look.x, Math.max(-.5, Math.min(.5, y)) * front, a * .35); this.look.y = lerp(this.look.y, -v.pitch * front * .4, a * .35);
+    if (this.posing) { const q = 1 - Math.exp(-dt * 8); let far = 0; for (const n in this.joints) for (let c = 0; c < 3; c++) { const w = this.stance.at[n][c], d = w - this.joints[n][c]; far = Math.max(far, Math.abs(d)); this.joints[n][c] = Math.abs(d) < .02 ? w : this.joints[n][c] + d * q; } if (far < .02) this.posing = 0; }
     this.pose(this.time, this.still);
     for (const e of this.eyes) { e.rotation.y = this.look.x * .55 + e.userData.side * -.03; e.rotation.x = this.look.y * .4 + .01; }
     this.blink -= dt; if (this.blink < 0) this.blink = 2.5 + Math.random() * 3.5;
-    const b = this.blink < .16 && this.still > .9 ? Math.sin(this.blink / .16 * Math.PI) : 0; this.body.blink(b < .02 ? 0 : b);
+    const b = this.blink < .16 && this.still > .9 ? Math.sin(this.blink / .16 * Math.PI) : 0; this.body.blink(Math.max(LID, b));
     this.aim(); for (const l of this.layers) l.update && l.update(this);
     this.renderer.render(this.scene, this.camera); this.frames++;
   }

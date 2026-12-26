@@ -50,9 +50,21 @@ transformed += normal * uLift;
 #include <skinning_vertex>
 vT = tuv; vec4 mv = modelViewMatrix * vec4(transformed, 1.); vFace = dot(normalize(normalMatrix * objectNormal), normalize(-mv.xyz)); gl_Position = projectionMatrix * mv; }`;
 
+/* Ink over time, 0 fresh, 1 healed, 2 five years, 3 ten years. Lines spread under the skin, black turns blue-grey, colour fades; a fresh one is darker with reddened skin around it.
+   uMm is one millimetre in texture units. */
+export const AGES = [{ id: "fresh", name: "Fresh" }, { id: "healed", name: "Healed" }, { id: "y5", name: "5 years" }, { id: "y10", name: "10 years" }];
+export const INK = `uniform sampler2D map; uniform float uInk, uAge; uniform vec2 uMm; varying vec2 vT; varying float vFace;
+vec4 ring(float r, float turn){ vec4 s=vec4(0.); for(int i=0;i<8;i++){ float a=(float(i)+turn)*.7854; s+=texture2D(map,vT+vec2(cos(a),sin(a))*r*uMm); } return s*.125; }
+void main(){ if(vT.x<-.05||vT.x>1.05||vT.y<-.05||vT.y>1.05) discard;
+  float old=max(uAge-1.,0.), young=max(1.-uAge,0.); vec4 c=texture2D(map,vT); if(old>.01){ float r=.62*old; c=c*.22+ring(r*.5,.5)*.36+ring(r,0.)*.42; }
+  float a=c.a; vec3 ink=a>.004?c.rgb/a:vec3(0.); ink=mix(ink,vec3(dot(ink,vec3(.3,.59,.11))),.16*old); ink=mix(ink,vec3(.13,.15,.19)+old*vec3(.035,.075,.070),.22-.14*young+.17*old);
+  vec3 o=mix(vec3(1.),ink,min(1.,a*uInk*(.94+.06*young-.10*old)));
+  if(young>.01){ float h=ring(1.6,0.).a*.4+ring(3.4,.5).a*.35+ring(5.5,.2).a*.25; o*=mix(vec3(1.),vec3(1.,.70,.66),young*uInk*smoothstep(0.,.55,h)*.80); }
+  gl_FragColor=vec4(o,1.); }`;
+
 export class Tattoos {
   constructor(engine) {
-    this.engine = engine; this.body = engine.body; this.items = []; this.chosen = null; this.next = 1; engine.layers.push(this);
+    this.engine = engine; this.body = engine.body; this.items = []; this.chosen = null; this.next = 1; this.age = this.aged = 1; engine.layers.push(this);
     const n = this.body.count, I = this.body.index, deg = new Uint32Array(n + 1), seen = new Set(), E = [];
     for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + (k + 1) % 3], q = a < b ? a * n + b : b * n + a; if (!seen.has(q)) { seen.add(q); E.push(a, b); deg[a + 1]++; deg[b + 1]++; } }
     for (let i = 0; i < n; i++) deg[i + 1] += deg[i]; this.first = deg; const at = Uint32Array.from(deg), nb = this.nb = new Uint32Array(E.length); for (let e = 0; e < E.length; e += 2) { nb[at[E[e]]++] = E[e + 1]; nb[at[E[e + 1]]++] = E[e]; }
@@ -67,7 +79,7 @@ export class Tattoos {
   /** What is under a point of the canvas (0..1 from the top left): the skin triangle and where in it. */
   pickAt(u, v) {
     const e = this.engine, cam = e.camera; e.aim(); const o = cam.position, d = new T.Vector3(u * 2 - 1, 1 - v * 2, .5).unproject(cam).sub(o).normalize();
-    if (!this.posed || e.still > 0) this.posed = this.body.posed(this.posed);
+    if (!this.posed || e.still > 0 || e.posing) this.posed = this.body.posed(this.posed);
     const P = this.posed, I = this.body.index; let best = 1e9, hit = null; const dx = d.x, dy = d.y, dz = d.z, ox = o.x, oy = o.y, oz = o.z;
     for (let t = 0; t < I.length; t += 3) {
       const a = 3 * I[t], b = 3 * I[t + 1], c = 3 * I[t + 2], ax = P[a] - ox, ay = P[a + 1] - oy, az = P[a + 2] - oz, along = ax * dx + ay * dy + az * dz, rx = ax - dx * along, ry = ay - dy * along, rz = az - dz * along; if (rx * rx + ry * ry + rz * rz > .0009) continue;
@@ -113,7 +125,7 @@ export class Tattoos {
   }
 
   lay(t) {
-    const size = t.size / (this.engine.scale || 1), h = size / t.aspect, reach = Math.hypot(size, h) / 2 * 1.12 + .012, { done } = this.unroll(t.at, reach), U = this.U, a = t.uv, c = Math.cos(t.angle), s = Math.sin(t.angle), I = this.body.index, S = this.state, D = this.D, P = this.body.position;
+    t.mesh.material.uniforms.uMm.value.set(.001 / t.size, .001 * t.aspect / t.size); const size = t.size / (this.engine.scale || 1), h = size / t.aspect, reach = Math.hypot(size, h) / 2 * 1.12 + .012, { done } = this.unroll(t.at, reach), U = this.U, a = t.uv, c = Math.cos(t.angle), s = Math.sin(t.angle), I = this.body.index, S = this.state, D = this.D, P = this.body.position;
     for (const i of done) { const x = U[2 * i], y = U[2 * i + 1]; let u = (x * c + y * s) / size; const v = (y * c - x * s) / h; if (t.flip) u = -u; a[2 * i] = u + .5; a[2 * i + 1] = v + .5; }
     let n = 0; const J = t.index; t.own.fill(0);
     if (!this.byVertex) { const f = this.vf = new Uint32Array(this.body.count + 1); for (const v of I) f[v + 1]++; for (let i = 0; i < this.body.count; i++) f[i + 1] += f[i]; const at = Uint32Array.from(f), b = this.byVertex = new Uint32Array(I.length); for (let k = 0; k < I.length; k++) b[at[I[k]]++] = k - k % 3; }
@@ -132,9 +144,9 @@ export class Tattoos {
     if (!at || this.items.length >= LIMITS.count) return null; const n = this.body.count, body = this.body.geometry, g = new T.BufferGeometry(); for (const k of ["position", "normal", "skinIndex", "skinWeight"]) g.setAttribute(k, body.attributes[k]);
     const uv = new Float32Array(2 * n), index = new Uint32Array(LIMITS.triangles * 3), own = new Uint8Array(n); g.setAttribute("tuv", new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(index, 1));
     const map = new T.CanvasTexture(ink); map.colorSpace = ""; map.anisotropy = 8; map.premultiplyAlpha = true; map.generateMipmaps = true; map.minFilter = T.LinearMipmapLinearFilter;
-    const m = new T.ShaderMaterial({ vertexShader: SKINNED, uniforms: { map: { value: map }, uInk: { value: 1 }, uLift: { value: .00035 } }, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    const m = new T.ShaderMaterial({ vertexShader: SKINNED, uniforms: { map: { value: map }, uInk: { value: 1 }, uAge: { value: this.aged }, uMm: { value: new T.Vector2() }, uLift: { value: .00035 } }, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
       blending: T.CustomBlending, blendEquation: ADD, blendSrc: DST_COLOR, blendDst: ZERO, blendSrcAlpha: ZERO, blendDstAlpha: ONE,
-      fragmentShader: `uniform sampler2D map; uniform float uInk; varying vec2 vT; varying float vFace; void main(){ if(vT.x<0.||vT.x>1.||vT.y<0.||vT.y>1.) discard; vec4 c=texture2D(map,vT); float a=c.a*uInk; vec3 ink=c.a>.004?c.rgb/c.a:vec3(0.); ink=mix(ink,vec3(.13,.15,.19),.22); gl_FragColor=vec4(mix(vec3(1.),ink,a*.94),1.); }` });
+      fragmentShader: INK });
     const mesh = this.body.mesh(g, m), t = { id: o.id || "t" + this.next++, name: o.name || "Tattoo", source: o.source || null, ink, uv, index, own, mesh, aspect: ink.width / ink.height, size: o.size || .12, angle: o.angle || 0, opacity: o.opacity === undefined ? .92 : o.opacity, flip: !!o.flip, at: null, has: (a, b, c) => own[a] && own[b] && own[c] };
     mesh.renderOrder = 2 + this.items.length; m.uniforms.uInk.value = t.opacity; this.items.push(t); this.engine.figure.add(mesh); this.place(t, at.point ? this.nearest(at.point) : at); return t;
   }
@@ -156,6 +168,10 @@ export class Tattoos {
     for (let t = 0; t < I.length; t += 3) { const a = 3 * I[t], b = 3 * I[t + 1], c = 3 * I[t + 2], mx = (B[a] + B[b] + B[c]) / 3 - x, my = (B[a + 1] + B[b + 1] + B[c + 1]) / 3 - y, mz = (B[a + 2] + B[b + 2] + B[c + 2]) / 3 - z, d = mx * mx + my * my + mz * mz; if (d < best) { best = d; r = t; } }
     const a = 3 * I[r], b = 3 * I[r + 1], c = 3 * I[r + 2], A = new T.Vector3(B[a], B[a + 1], B[a + 2]), e1 = new T.Vector3(B[b], B[b + 1], B[b + 2]).sub(A), e2 = new T.Vector3(B[c], B[c + 1], B[c + 2]).sub(A), p = new T.Vector3(x, y, z).sub(A), d11 = e1.dot(e1), d12 = e1.dot(e2), d22 = e2.dot(e2), p1 = p.dot(e1), p2 = p.dot(e2), q = d11 * d22 - d12 * d12 || 1; let s = Math.max(0, Math.min(1, (d22 * p1 - d12 * p2) / q)), w = Math.max(0, Math.min(1 - s, (d11 * p2 - d12 * p1) / q)); return { tri: r, w: [1 - s - w, s, w] };
   }
+  /** How old the tattoos look (0..3, see INK). They get there within a second unless `now`. */
+  setAge(id, now) { this.age = Math.max(0, AGES.findIndex((a) => a.id === id)); if (now) this.aged = this.age; this.ageing(); this.engine.touch(); }
+  ageing() { for (const t of this.items) t.mesh.material.uniforms.uAge.value = this.aged; }
+  update() { if (this.aged === this.age) return; const d = this.age - this.aged; this.aged = Math.abs(d) < .01 ? this.age : this.aged + d * .09; this.ageing(); }
   /** Called by the engine after the body changed shape. */
   follow() { this.posed = null; for (const t of this.items) this.lay(t); }
 }

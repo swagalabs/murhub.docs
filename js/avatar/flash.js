@@ -12,7 +12,7 @@ const leaf = (g, l, w, veins = 5) => { g.beginPath(); g.moveTo(0, 0); g.bezierCu
 
 const DESIGNS = {
   branch: ["Olive branch", .13, (g) => {
-    line(g, 6); const s = (t) => [256 + 46 * Math.sin(t * 3.4 - .4), 490 - 452 * t]; brush(g, s, (t) => 9 - 6 * t);
+    line(g, 6); const s = (t) => [256 + 46 * Math.sin(t * 3.4 - .4), 498 - 422 * t]; brush(g, s, (t) => 9 - 6 * t);
     for (let i = 0; i < 11; i++) { const t = .10 + i * .078, [x, y] = s(t), [a, b] = s(t + .02), d = Math.atan2(b - y, a - x), q = i % 2 ? 1 : -1; at(g, x, y, d + q * (.95 - .35 * t), 1, () => leaf(g, 118 - 52 * t, 25 - 9 * t, 4)); }
     { const [x, y] = s(1); at(g, x, y, -1.4, 1, () => leaf(g, 62, 14, 3)); } for (const [t, q] of [[.22, 1], [.46, -1], [.66, 1]]) { const [x, y] = s(t); line(g, 4); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + q * 22, y - 4, x + q * 30, y + 14); g.stroke(); dot(g, x + q * 31, y + 23, 10); }
   }],

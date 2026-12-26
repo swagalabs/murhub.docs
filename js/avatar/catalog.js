@@ -16,19 +16,29 @@ export const CATALOG = {
   nails: [["milk", "Milk", "#f0dcd2"], ["nude", "Nude", "#d9a08c"], ["rose", "Rose", "#d4748a"], ["coral", "Coral", "#ff6a4d"], ["red", "Red", "#b3121f"], ["wine", "Wine", "#5a0f22"], ["black", "Black", "#121114"], ["white", "White", "#f4f2f0"], ["lilac", "Lilac", "#b59ad0"], ["blue", "Blue", "#2f5fa8"], ["mint", "Mint", "#8fcdb5"], ["gold", "Gold", "#c79a4a"], ["silver", "Silver", "#b9bcc4"]].map(c3),
   nailShape: [["squoval", "Squoval"], ["square", "Square"], ["round", "Round"], ["almond", "Almond"], ["coffin", "Ballerina"], ["stiletto", "Stiletto"]].map(([id, name]) => ({ id, name })),
   nailFinish: [["gloss", "Gloss"], ["matte", "Matte"], ["glitter", "Glitter"], ["chrome", "Chrome"], ["french", "French"], ["ombre", "Ombré"]].map(([id, name]) => ({ id, name })),
-  cloth: [["ink", "Ink", "#26262b"], ["sand", "Sand", "#c9a58c"], ["white", "White", "#ece7e2"], ["coral", "Coral", "#ff6a4d"], ["sea", "Sea blue", "#1e4b5f"], ["wine", "Wine", "#6a1f34"], ["sage", "Sage", "#7f9a80"]].map(c3)
+  cloth: [["ink", "Ink", "#26262b"], ["sand", "Sand", "#c9a58c"], ["white", "White", "#ece7e2"], ["coral", "Coral", "#ff6a4d"], ["sea", "Sea blue", "#1e4b5f"], ["wine", "Wine", "#6a1f34"], ["sage", "Sage", "#7f9a80"]].map(c3),
+  fabric: [["white", "White", "#eeeae5"], ["ink", "Black", "#232327"], ["grey", "Grey", "#9b9a9c"], ["sand", "Sand", "#cdb297"], ["denim", "Denim", "#5d708a"], ["night", "Dark denim", "#2b3547"], ["coral", "Coral", "#ff6a4d"], ["sea", "Sea blue", "#1e4b5f"], ["wine", "Wine", "#6a1f34"], ["sage", "Sage", "#7f9a80"]].map(c3),
+  wearTop: [["tee", "T-shirt"], ["tank", "Tank top"], ["long", "Long sleeve"]].map(([id, name]) => ({ id, name })),
+  wearBottom: [["shorts", "Shorts"], ["jeans", "Trousers"]].map(([id, name]) => ({ id, name }))
 };
+/* How the figure stands: degrees for every joint that differs from standing straight (x forward, y turn, z sideways). */
+export const POSES = [
+  { id: "relaxed", name: "Relaxed", at: { root: [0, -2, 1.6], spine: [-.5, 2, -2.8], chest: [.6, 2, -.9], neck: [1.2, -1, 1.4], head: [-1.2, -1, 2], armL: [4, 0, -4.5], armR: [-2, 0, 8], foreL: [-13, 0, -1], foreR: [-17, 0, 2], handL: [-3, 0, 0], handR: [-4, 0, 1], legL: [-1.5, 7, 2.4], legR: [.8, -3, -2.2] } },
+  { id: "open", name: "Arms out", at: { root: [0, 0, 0], spine: [-.5, 0, 0], chest: [-1, 0, 0], neck: [1, 0, 0], head: [-1, 0, 1], armL: [0, -30, 15], armR: [0, 30, -15], foreL: [-6, -28, 3], foreR: [-6, 28, -3], handL: [0, -10, 0], handR: [0, 10, 0], legL: [-.6, 6, 3], legR: [.5, -6, -3] } },
+  { id: "hip", name: "Hand on hip", at: { root: [0, -4, 2.4], spine: [-.5, 3, -4], chest: [.6, 2, -1.4], neck: [1.2, -1, 2], head: [-1.2, 2, 2.4], armL: [3, 0, -4.5], armR: [14, 0, -30], foreL: [-12, 0, -1], foreR: [-20, 0, 82], handL: [-3, 0, 0], handR: [0, 0, 12], legL: [-3, 9, 3.4], legR: [.8, -3, -3] } },
+  { id: "up", name: "Arm up", at: { root: [0, -2, -1.4], spine: [-1, 0, 3], chest: [-1, 0, 2], neck: [1, 0, -2], head: [-1.2, -4, -4], armL: [-8, 0, 118], armR: [1, 0, 8.5], foreL: [-20, 0, 96], foreR: [-9, 0, 3], handL: [0, 0, 18], handR: [0, 0, 1], legL: [-.6, 6, 1.6], legR: [.5, -3, -1.6] } }
+];
 function c3([id, name, color]) { return { id, name, color }; }
 export function colorOf(kind, id) { return (CATALOG[kind].find((c) => c.id === id) || CATALOG[kind][0]).color; }
 
 export const DEFAULT_LOOK = {
   height: 168, shape: {}, skin: "peach", freckles: 0, hair: "long_waves", hairColor: "chestnut", hairTips: null, eyes: "hazel", brows: "soft", beard: "none", lashes: "natural",
-  lips: null, gloss: false, blush: null, shadow: null, liner: false, nails: null, nailShape: "squoval", nailFinish: "gloss", nailLength: .15, top: true, bottom: true, cloth: "ink"
+  lips: null, gloss: false, blush: null, shadow: null, liner: false, nails: null, nailShape: "squoval", nailFinish: "gloss", nailLength: .15, top: true, bottom: true, cloth: "ink", wearTop: null, topColor: "white", wearBottom: null, bottomColor: "denim", pose: "relaxed", age: "healed"
 };
 export const PRESETS = {
-  female: { height: 168, shape: { male: 0, weight: .4 }, hair: "long_waves", hairColor: "chestnut", beard: "none", lashes: "natural", brows: "soft", top: true },
-  male: { height: 180, shape: { male: 1, weight: .2, muscle: .35, neck: -.6 }, hair: "quiff", hairColor: "espresso", beard: "stubble", lashes: "none", brows: "thick", top: false, lips: null, blush: null, shadow: null, liner: false, nails: null, nailLength: 0 },
-  neutral: { height: 174, shape: { male: .5, weight: .2, bust: -1, neck: -.3 }, hair: "crop", hairColor: "honey", beard: "none", lashes: "natural", brows: "straight", top: true }
+  female: { height: 168, shape: { male: 0, weight: .4, nose_w: -.4, nose_l: -.4, chin: -.4, eye_size: .3, smile: .6 }, hair: "long_waves", hairColor: "chestnut", beard: "none", lashes: "natural", brows: "soft", top: true },
+  male: { height: 180, shape: { male: 1, weight: .2, muscle: .35, neck: -.6, smile: .5 }, hair: "quiff", hairColor: "espresso", beard: "stubble", lashes: "none", brows: "thick", top: false, lips: null, blush: null, shadow: null, liner: false, nails: null, nailLength: 0 },
+  neutral: { height: 174, shape: { male: .5, weight: .2, bust: -1, neck: -.3, nose_w: -.2, smile: .55 }, hair: "crop", hairColor: "honey", beard: "none", lashes: "natural", brows: "straight", top: true }
 };
 /* One tap to a figure close to yours; the measurements do the rest. */
 export const FIGURES = [

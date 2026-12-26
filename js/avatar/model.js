@@ -31,6 +31,7 @@ export class Body {
     this.index = arrays.index;
     this.morphs = {};
     for (const m of info.morphs) (this.morphs[m.name] = this.morphs[m.name] || []).push({ at: m.at, scale: m.scale, joints: Object.fromEntries(Object.entries(m.joints || {}).flatMap(([k, d]) => [[k, d], [k.replace(/L$/, "R"), [-d[0], d[1], d[2]]]])), i: arrays[m.key + ":i"], p: Int16Array.from(arrays[m.key + ":p"]), n: arrays[m.key + ":n"] });
+    this.morphs.smile = [this.smile()];
     this.position = Float32Array.from(this.base); this.normal = Float32Array.from(this.baseNormal);
 
     const g = this.geometry = new T.BufferGeometry();
@@ -52,6 +53,23 @@ export class Body {
     this.root = this.bones.root; this.root.updateMatrixWorld(true);
     this.skeleton = new T.Skeleton(list);
     this.worn = [];
+  }
+
+  /** One more face shape, made here: the corners of the mouth go up and out, the cheeks fill a little. */
+  smile() {
+    const B = this.base, I = this.index, i = [], p = [], to = new Int32Array(this.count).fill(-1), y0 = this.info.mouth.y, x0 = this.info.mouth.hw;
+    for (let v = 0; v < this.count; v++) {
+      const s = B[3 * v] < 0 ? -1 : 1, x = B[3 * v] * s, y = B[3 * v + 1], z = B[3 * v + 2]; if (z < .02 || y < y0 - .03 || y > y0 + .07 || x > .08) continue;
+      const a = Math.exp(-(((x - x0) / .0105) ** 2) - ((y - y0 - .001) / .0115) ** 2), c = Math.exp(-(((x - .040) / .015) ** 2) - ((y - y0 - .036) / .013) ** 2); if (a + c < .01) continue;
+      to[v] = i.length; i.push(v); p.push(s * (.0034 * a + .0006 * c), .0050 * a + .0020 * c, -.0014 * a + .0026 * c);
+    }
+    const n = new Float32Array(p.length), sum = (moved) => {
+      const o = new Float32Array(p.length), at = (v, k) => B[3 * v + k] + (moved && to[v] >= 0 ? p[3 * to[v] + k] : 0);
+      for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [I[t], I[t + 1], I[t + 2]]; if (to[a] < 0 && to[b] < 0 && to[c] < 0) continue;
+        const e = [0, 1, 2].map((k) => at(b, k) - at(a, k)), f = [0, 1, 2].map((k) => at(c, k) - at(a, k)), m = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; for (const v of [a, b, c]) if (to[v] >= 0) for (let k = 0; k < 3; k++) o[3 * to[v] + k] += m[k]; }
+      for (let q = 0; q < o.length; q += 3) { const l = Math.hypot(o[q], o[q + 1], o[q + 2]) || 1; o[q] /= l; o[q + 1] /= l; o[q + 2] /= l; } return o; };
+    const a = sum(false), b = sum(true); for (let q = 0; q < n.length; q++) n[q] = (b[q] - a[q]) * 63;
+    return { at: 1, scale: 1, joints: {}, i: Uint32Array.from(i), p: Float32Array.from(p), n };
   }
 
   mesh(geometry, material) {

@@ -12,6 +12,11 @@ P0 = dict(C.DEFAULTS); K = 26; U = np.linspace(0, 1, K) ** 1.5      # points per
 def smooth(a, b, x): return B.smoothstep(a, b, x)
 def unit(v): return v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9)
 def hairline(p):
+    """Height of the hairline: over the forehead, back at the temples, down in front of the ear, low at the nape. The same line is in materials.js."""
+    ax, z = np.abs(p[:, 0]), p[:, 2]; return 1.6365 - .006 * smooth(.022, .050, ax) - .024 * smooth(-.066, -.030, -z) * smooth(.030, .052, ax) - .055 * smooth(-.027, -.010, -z) - .050 * smooth(.010, .045, -z)
+
+def temple(p):
+    """Long hair also covers the temples."""
     ax = np.abs(p[:, 0]); return 1.6365 - .0525 * smooth(.022, .078, ax) - .10 * smooth(-.02, .05, -p[:, 2])
 
 def load(out):
@@ -19,11 +24,11 @@ def load(out):
     def a(n): d = m["arrays"][n]; return np.frombuffer(b, d["type"], d["count"], d["offset"])
     return dict(pos=a("position").reshape(-1, 3).astype(float), tri=a("index").reshape(-1, 3).astype(int), bone=a("bone").reshape(-1, 4), weight=a("weight").reshape(-1, 4) / 255.)
 
-def roots(body, n, rng, keep=None, extra_front=.18, where=None):
+def roots(body, n, rng, keep=None, extra_front=.18, where=None, line=hairline):
     """Evenly spread points on the scalp, or wherever `where` says."""
-    V, F = body["pos"], body["tri"]; c = V[F].mean(1); ok = where(c) if where else (c[:, 1] > hairline(c)) & (c[:, 1] > 1.505) & ~((np.abs(c[:, 0]) > .0775) & (c[:, 1] < 1.602)); F = F[ok]
+    V, F = body["pos"], body["tri"]; c = V[F].mean(1); ok = where(c) if where else (c[:, 1] > line(c)) & (c[:, 1] > 1.505) & ~((np.abs(c[:, 0]) > .0775) & (c[:, 1] < 1.602)); F = F[ok]
     ar = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1); c = V[F].mean(1)
-    edge = np.exp(-((c[:, 1] - hairline(c)) / .006) ** 2) * (c[:, 2] > -.02); ar = ar * (1 + edge * extra_front * 12)
+    edge = np.exp(-((c[:, 1] - line(c)) / .006) ** 2) * (c[:, 2] > -.02); ar = ar * (1 + edge * extra_front * 12)
     i = rng.choice(len(F), n * 14, p=ar / ar.sum()); u = rng.random((len(i), 2)); f = u.sum(1) > 1; u[f] = 1 - u[f]; T_ = V[F[i]]
     p = T_[:, 0] + (T_[:, 1] - T_[:, 0]) * u[:, :1] + (T_[:, 2] - T_[:, 0]) * u[:, 1:]
     if keep is not None: p = p[keep(p)]
@@ -31,7 +36,7 @@ def roots(body, n, rng, keep=None, extra_front=.18, where=None):
     alive = np.ones(len(p), bool); t = cKDTree(p)
     for k in range(len(p)):
         if alive[k]:
-            out.append(k); e = np.exp(-((p[k, 1] - hairline(p[k:k + 1])[0]) / .006) ** 2) * (p[k, 2] > -.02); alive[t.query_ball_point(p[k], r * .72 * (1 - .35 * e))] = False
+            out.append(k); e = np.exp(-((p[k, 1] - line(p[k:k + 1])[0]) / .006) ** 2) * (p[k, 2] > -.02); alive[t.query_ball_point(p[k], r * .72 * (1 - .35 * e))] = False
             if len(out) >= n: break
     return p[out]
 
@@ -87,17 +92,17 @@ def onto(p):
     """Project loose points onto the skin."""
     for _ in range(6): d, n, l = FIELD(p); p = p - n * (d / np.clip(l, .5, 3))[:, None]
     return p
-def line_roots(rng, n=110, rows=2, part=None):
+def line_roots(rng, n=110, rows=2, part=None, line=hairline):
     """Extra rows of roots along the hairline and, if given, along the parting, so both edges are clean."""
     out = []
     for k in range(rows):
         a = np.linspace(-1.25, 1.25, n); q = np.stack([np.sin(a) * .080, np.full(n, 1.62), -.012 + np.cos(a) * .095], 1); q = onto(q)
-        for _ in range(3): q[:, 1] = hairline(q) + .0015 + .0065 * k + rng.uniform(0, .003, n); q = onto(q)
+        for _ in range(3): q[:, 1] = line(q) + .0015 + .0065 * k + rng.uniform(0, .003, n); q = onto(q)
         out.append(q[(np.abs(q[:, 0]) < .0775) | (q[:, 1] > 1.602)])
     if part is not None:
         m = 52
         for s_ in (1, -1):
-            for k in range(3): a = np.linspace(.36, 2.05, m) + rng.uniform(-.01, .01, m); q = onto(np.stack([np.full(m, part + s_ * (.0012 + .004 * k)), 1.60 + .11 * np.sin(a), -.01 + .11 * np.cos(a)], 1)); out.append(q[q[:, 1] > hairline(q) - .0005])
+            for k in range(3): a = np.linspace(.36, 2.05, m) + rng.uniform(-.01, .01, m); q = onto(np.stack([np.full(m, part + s_ * (.0012 + .004 * k)), 1.60 + .11 * np.sin(a), -.01 + .11 * np.cos(a)], 1)); out.append(q[q[:, 1] > line(q) - .0005])
     return np.concatenate(out)
 
 def part_comb(x0, back=.35, down=.55, front=.10):
@@ -114,7 +119,7 @@ class Style:
         n = len(path); s = np.concatenate([np.zeros((n, 1)), np.linalg.norm(np.diff(path, axis=1), axis=-1).cumsum(1)], 1); t = s / s[:, -1:]; w = width if np.ndim(width) else np.full(n, width)
         prof = (taper[0] + (1 - taper[0]) * smooth(0, root, s)) * (1 - (1 - taper[1]) * smooth(.55, 1., t)) * np.where(t > .985, .35, 1)
         self.path.append(path); self.nor.append(nor); self.width.append(w[:, None] * prof * rng.uniform(.8, 1.2, (n, 1))); self.tone.append(rng.random(n) if tone is None else tone)
-        o = occ if np.ndim(occ) == 2 else np.full((n, K), occ, float); self.occ.append(o); self.thick.append(np.full(n, thick))
+        o = occ if np.ndim(occ) == 2 else np.full((n, K), occ, float); self.occ.append(o); self.thick.append(np.broadcast_to(thick, n).astype(float))
     def pack(self, body, name):
         X = np.concatenate(self.path); N = np.concatenate(self.nor); W = np.concatenate(self.width); O = np.concatenate(self.occ); n = len(X); K = self.points
         if K != X.shape[1]: at = lambda a: a[:, np.round(np.linspace(0, a.shape[1] - 1, K)).astype(int)]; X, N, W, O = at(X), at(N), at(W), at(O)
@@ -135,7 +140,7 @@ def loose(body, rng, length, x0=0., n=(200, 330), wave=(0, 1), vol=.012, width=.
     """Hair that hangs: a lower and an upper layer, plus clean rows at the hairline and the parting."""
     s = Style()
     for layer, cnt in enumerate(n + (0,)):
-        r = roots(body, cnt, rng) if cnt else line_roots(rng, 84, 2, x0); m = len(r); top = layer > 0
+        r = roots(body, cnt, rng, line=temple) if cnt else line_roots(rng, 84, 2, x0, temple); m = len(r); top = layer > 0
         L = (length(r) if callable(length) else np.full(m, length)) * rng.uniform(1 - jitter, 1 + jitter * .4, m) * (1 - layers * smooth(.0, .06, r[:, 2]) * top); o = .003 + (.45 + .55 * top) * vol; lift = rng.uniform(.55, 1.15, m) * (.85 if layer == 2 else 1); g0 = rng.uniform(-.03, .05, m)
         p, q = grow(r, L, part_comb(x0, back, down, front), lambda t, s: .0022 + o * lift * smooth(0, .060, s), lambda t: smooth(grav[0], grav[1], t + g0), wave, rng, curl=curl, xedge=xedge + .006 * rng.random(m), fall=fall, clump=clump)
         s.add(p, q, width * (1.25 if layer == 0 else .75 if layer == 2 else 1), rng, occ=np.full((m, K), 1. if top else .55), taper=(.50 if layer == 2 else .12, .20), root=.010 if layer == 2 else .022)
@@ -183,20 +188,25 @@ def coils(body, rng, L, n=420, R=.0075, turns=2.6, width=.0085, up=.35, vol=1.):
         s.add(path, unit(o * .8 + d[:, None] * .6), width, rng, occ=(.45 + .55 * smooth(.1, .8, t))[None] * (.7 if layer == 0 else 1.) * np.ones((m, 1)), taper=(.8, .5), thick=.7)
     return s
 
-def short(body, rng, top, side, comb, n=1500, width=.0062, vol=.006, quiff=.0, wave=(0, 1), clump=.5, part=None, line=(1.588, 1.644), points=12, stand=.0, sides=.0045, jitter=(.80, 1.10)):
+def ridge(p):
+    """Where the long top of a short cut meets the close sides."""
+    return 1.650 - .022 * smooth(-.010, .055, p[:, 2])
+def short(body, rng, top, side, comb, n=1500, width=.0062, vol=.006, quiff=.0, wave=(0, 1), clump=.5, part=None, line=(-.012, .008), points=12, stand=.0, sides=.0030, jitter=(.80, 1.10), sink=.004, lift=.0016, loose=.05):
     """Short hair from many fine locks: close sides that fade into the skin and a longer top.
 
-    top, side: length; comb: direction field; quiff: how high the front rises; stand: how far the top stands off everywhere."""
+    top, side: length; comb: direction field; quiff: how high the front rises; stand: how far the top stands off everywhere;
+    line: where sides turn into top, measured from the ridge; sink: tips dive under their neighbours, so the surface stays even."""
     s = Style(); s.points = points
     for layer, cnt in enumerate((n // 2, n)):
         r = np.concatenate([roots(body, cnt, rng, extra_front=.10)] + [line_roots(rng, 150, 2)] * layer)
-        if part and layer: z = np.linspace(.066, -.070, 90); r = np.concatenate([r] + [onto(np.stack([np.full(90, part * .070), np.full(90, 1.6215) + o, z], 1)) for o in (-.0050, -.0018, .0018, .0050)])
-        m = len(r); k = smooth(*line, r[:, 1] + .010 * smooth(.02, .07, r[:, 2])); fade = smooth(-.002, .042, r[:, 1] - hairline(r)); L = (side * (.30 + .70 * fade) * (1 - k) + top * k) * rng.uniform(*jitter, m) * (.75 if layer == 0 else 1); front = smooth(.0, .060, r[:, 2]) * k; h = rng.uniform(.65, 1.15, m)
-        def off(t, s): return .0010 + (.0014 * fade * (1 - k) + (.003 + vol * (.5 + .5 * layer) + stand * h) * k) * smooth(0, .018, s) + quiff * front * h * np.sin(np.pi * min(1, .10 + t * .85)) ** 1.0 * smooth(0, .014, s)
-        p, q = grow(r, L, comb, off, lambda t: smooth(.5, 1.6, t) * (1 - .85 * k), wave, rng, face=False, hug=.75, clump=0)
+        if part and layer: z = np.linspace(.070, -.045, 90); r = np.concatenate([r] + [onto(np.stack([np.full(90, part) + o, 1.665 - .02 * smooth(.02, .07, z), z], 1)) for o in (-.0050, -.0018, .0018, .0050)])
+        if side < .03: r = r[(r[:, 1] - ridge(r) > line[0]) | (r[:, 1] - hairline(r) > .012 + .008 * rng.random(len(r))) & ((r[:, 2] < .004) | (r[:, 1] > 1.603 + .008 * rng.random(len(r))))]      # below that the fade is painted on the skin
+        m = len(r); k = smooth(*line, r[:, 1] - ridge(r)); fade = smooth(-.002, .045, r[:, 1] - hairline(r)); near = .25 + .75 * smooth(0, .024, np.abs(r[:, 0] - part)) if part else np.ones(m); L = (side * (.45 + .55 * fade) * (1 - k) + (top(r) if callable(top) else top) * k) * rng.uniform(*jitter, m) * (.75 if layer == 0 else 1); front = smooth(.0, .060, r[:, 2]) * k; h = rng.uniform(.70, 1.12, m); w0 = rng.normal(0, loose, (m, 3)) * k[:, None]
+        def off(t, s): return .0006 + (lift * fade * (1 - k) + (.003 + vol * near * (.5 + .5 * layer) + stand * h) * k) * smooth(0, .018, s) + quiff * near * front * h * np.sin(np.pi * min(1, .10 + t * .85)) ** 1.0 * smooth(0, .014, s)
+        p, q = grow(r, L, lambda p, t, r_: comb(p, t, r_) + w0, off, lambda t: smooth(.5, 1.6, t) * (1 - .85 * k), wave, rng, face=False, hug=.75, clump=0); p = p - q * ((sink * k + .0006) [:, None] * smooth(.60, 1., U)[None])[..., None]
         if clump:                                      # tufts on top, the sides stay even
             g = rng.choice(np.flatnonzero(k > .5), max(8, int((k > .5).sum()) // 11), replace=False); a = cKDTree(np.concatenate([p[g, -1], p[g, K // 2]], 1)).query(np.concatenate([p[:, -1], p[:, K // 2]], 1))[1]; c = g[a]; w = clump * smooth(.25, 1., U)[None, :, None] * k[:, None, None]; far = np.linalg.norm(p[c] - p, axis=-1, keepdims=True); p = p + (p[c] - p) * w * np.clip(1.5 - far / .022, 0, 1)
-        s.add(p, q, (sides * (1 - k) + width * k) * (1.25 if layer == 0 else 1), rng, occ=np.full((m, K), .55 if layer == 0 else 1.) * (1 - .0 * k[:, None]), taper=(.45, .12), thick=.55, tone=.5 + (rng.random(m) - .5) * .55, root=.006)
+        s.add(p, q, (sides * (.45 + .55 * fade) * (1 - k) + width * k) * (1.25 if layer == 0 else 1), rng, occ=np.full((m, K), .62 if layer == 0 else 1.), taper=(.45, .10), thick=.12 + .23 * k, tone=.5 + (rng.random(m) - .5) * (.18 + .27 * k), root=.006)
     return s
 
 def chin(p, kind="full"):
@@ -218,8 +228,10 @@ def beard(body, rng, L, n=1500, width=.0050, vol=.004, kind="full", hang=.5):
         s.add(p, q, width * (.55 + .45 * edge), rng, occ=.6 if layer == 0 else 1., taper=(.5, .15), thick=.5, tone=.5 + (rng.random(m) - .5) * .6, root=.004)
     return s
 
-def sweep(x=0., z=0., y=-.2, side=0., part=0):
-    def f(p, t, r): k = (np.where(r[:, 0] * part > 0, smooth(1.6200, 1.6230, r[:, 1]), smooth(1.600, 1.640, r[:, 1])) if part else smooth(1.600, 1.640, r[:, 1]))[:, None]; s = np.sign(r[:, 0]); a = np.stack([np.full(len(p), x) + s * side, np.full(len(p), y), np.full(len(p), z)], 1); b = np.stack([s * .1, np.full(len(p), -1.) + .7 * smooth(.02, .06, r[:, 2]), np.full(len(p), -.55) - .6 * smooth(.02, .06, r[:, 2])], 1); return a * k + b * (1 - k)
+def sweep(x=0., z=0., y=-.2, side=0., part=None):
+    """Top hair goes one way, side hair back and down; beyond a parting the top follows the sides."""
+    def f(p, t, r):
+        k = smooth(-.014, .006, r[:, 1] - ridge(r)); s = np.sign(r[:, 0]); k = (k * (1 - smooth(-.0008, .0008, (r[:, 0] - part) * np.sign(part))) if part else k)[:, None]; a = np.stack([np.full(len(p), x) + s * side, np.full(len(p), y), np.full(len(p), z)], 1); c = smooth(.035, .080, -r[:, 2])[:, None] * (z > -.5); a = a * (1 - c) + np.array([x * .4, -.5, -.9]) * c; b = np.stack([s * .1, np.full(len(p), -1.) + .7 * smooth(.02, .06, r[:, 2]), np.full(len(p), -.55) - .6 * smooth(.02, .06, r[:, 2])], 1); return a * k + b * (1 - k)
     return f
 
 def styles(body):
@@ -235,12 +247,12 @@ def styles(body):
         c = np.array([0, 1.7120, -.066]); s = to_tie(body, R(7), np.array([0, 1.690, -.058])); bun(s, R(71), c, .036, axis=(0, .85, -.5)); return s
     def bun_low():
         c = np.array([0, 1.545, -.128]); s = to_tie(body, R(8), np.array([0, 1.552, -.108]), vol=.007, over=.30); bun(s, R(81), c, .033, axis=(0, .05, -1)); return s
-    def pixie(): return short(body, R(9), .078, .042, sweep(x=.80, z=.45, y=-.05, part=-1), vol=.010, quiff=.010, width=.0075, clump=.62, part=-1, sides=.0062, points=14)
+    def pixie(): return short(body, R(9), .092, .040, sweep(x=.85, z=.50, y=-.05, part=-.046), vol=.012, quiff=.008, width=.0072, clump=.40, part=-.046, loose=.03, sides=.0062, points=14, line=(-.050, -.010), lift=.005, sink=.003)
     def afro(): return coils(body, R(10), .062)
-    def crop(): return short(body, R(11), .040, .012, sweep(z=.9, y=.05, side=.12), vol=.007, stand=.007, quiff=.004, width=.0066, clump=.70)
-    def side_part(): return short(body, R(12), .074, .014, sweep(x=-.95, z=-.22, y=.10, part=1), vol=.009, quiff=.015, clump=.38, part=1)
-    def slick(): return short(body, R(13), .100, .020, sweep(z=-1., y=.05), vol=.007, quiff=.013, clump=.30, points=14)
-    def quiff(): return short(body, R(14), .066, .010, sweep(x=.22, z=-.55, y=.55), vol=.010, quiff=.030, clump=.55, points=14)
+    def crop(): return short(body, R(11), lambda r: .032 + .022 * smooth(-.02, .06, r[:, 2]) - .014 * np.exp(-((r[:, 2] + .058) / .016) ** 2), .016, sweep(z=.95, y=.0), vol=.009, stand=.006, quiff=.006, width=.0075, clump=.72, loose=.22, sink=.001)
+    def side_part(): return short(body, R(12), .088, .018, sweep(x=-.95, z=-.30, y=.10, part=.046), vol=.010, quiff=.016, width=.0085, clump=.30, part=.046, points=14, loose=.02)
+    def slick(): return short(body, R(13), .125, .026, sweep(z=-1., y=.05), vol=.007, quiff=.012, width=.0085, clump=.28, points=14)
+    def quiff(): return short(body, R(14), lambda r: .060 + .030 * smooth(-.02, .06, r[:, 2]), .016, sweep(x=.16, z=-.62, y=.55), vol=.010, quiff=.030, width=.0085, clump=.45, points=14)
     def curls_short():
         s = coils(body, R(15), lambda r: .008 + .030 * smooth(1.606, 1.640, r[:, 1]), n=620, R=.0066, turns=2.2, width=.0070, up=.30); s.points = 18; return s
     return dict(long_straight=long_straight, long_waves=long_waves, curls_long=curls_long, lob=lob, bob=bob, ponytail=ponytail, bun_high=bun_high, bun_low=bun_low, pixie=pixie, afro=afro, crop=crop, side_part=side_part, slick=slick, quiff=quiff, curls_short=curls_short,

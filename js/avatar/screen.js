@@ -1,53 +1,60 @@
 /* The Tattoo try-on screen: panel with tabs under a live avatar. Mounted by js/beta-tryon.js. */
 import { AvatarEngine } from "./engine.js";
-import { Tattoos, LIMITS, readPicture, paperOf, inkOf } from "./tattoo.js";
-import { CATALOG, DEFAULT_LOOK, PRESETS, FIGURES } from "./catalog.js";
+import { Tattoos, LIMITS, AGES, readPicture, paperOf, inkOf } from "./tattoo.js";
+import { CATALOG, DEFAULT_LOOK, PRESETS, FIGURES, POSES } from "./catalog.js";
 import { Sizes } from "./sizes.js";
 import { drawFlash } from "./flash.js";
 import { readLook, writeLook, forgetLook, putPicture, getPicture, keepPictures } from "./store.js";
 
 const HERE = new URL(".", import.meta.url), DATA = new URL("../../avatar/", HERE).href;
-const TABS = [["tattoo", "Tattoo"], ["body", "Body"], ["skin", "Skin"], ["face", "Face"], ["hair", "Hair"], ["makeup", "Makeup"], ["nails", "Nails"], ["wear", "Underwear"]];
-const VIEW = { body: "full", skin: "body", face: "face", hair: "hair", makeup: "face", nails: "hand", wear: "body" };
-const PLACES = [["Upper arm", { at: [.205, 1.25, 0], h: .46, yaw: 72 }], ["Forearm", { at: [.255, .99, .01], h: .42, yaw: 40 }], ["Chest", { at: [0, 1.30, 0], h: .52, yaw: 6 }], ["Back", { at: [0, 1.22, 0], h: .66, yaw: 180 }], ["Ribs", { at: [.08, 1.10, 0], h: .46, yaw: 62 }], ["Belly", { at: [0, 1.05, 0], h: .46, yaw: 4 }], ["Hip", { at: [.09, .90, 0], h: .46, yaw: 128 }], ["Bum", { at: [0, .90, 0], h: .52, yaw: 180 }], ["Thigh", { at: [.10, .66, 0], h: .50, yaw: 34 }], ["Calf", { at: [.09, .33, 0], h: .46, yaw: 150 }], ["Neck", { at: [0, 1.46, 0], h: .30, yaw: 172 }], ["Hand", "hand"]];
+const TABS = [["tattoo", "Tattoo"], ["body", "Body"], ["pose", "Pose"], ["skin", "Skin"], ["face", "Face"], ["hair", "Hair"], ["makeup", "Makeup"], ["nails", "Nails"], ["wear", "Clothes"]];
+const VIEW = { body: "full", pose: "full", skin: "body", face: "face", hair: "hair", makeup: "face", nails: "hand", wear: "full" };
+/* name, camera, and how the figure stands there when it differs from the chosen pose */
+const PLACES = [["Upper arm", { at: [.205, 1.25, 0], h: .46, yaw: 72, bone: "armL" }], ["Forearm", { at: [.255, .99, .01], h: .42, yaw: 40, bone: "foreL" }], ["Inner arm", { at: [.205, 1.24, 0], h: .46, yaw: -35, bone: "armL" }, "up"], ["Chest", { at: [0, 1.30, 0], h: .52, yaw: 6 }], ["Back", { at: [0, 1.22, 0], h: .66, yaw: 180 }], ["Ribs", { at: [.07, 1.13, 0], h: .50, yaw: 62 }, "up"], ["Belly", { at: [0, 1.05, 0], h: .46, yaw: 4 }], ["Hip", { at: [.09, .90, 0], h: .46, yaw: 128 }], ["Bum", { at: [0, .90, 0], h: .52, yaw: 180 }], ["Thigh", { at: [.10, .66, 0], h: .50, yaw: 34 }], ["Calf", { at: [.09, .33, 0], h: .46, yaw: 150 }], ["Neck", { at: [0, 1.46, 0], h: .30, yaw: 172 }], ["Hand", "hand"]];
 /* slider, label, measurement shown next to it, lowest, highest */
 const SIZE = [["weight", "Weight", "kilos", -1, 3], ["bust", "Chest", "chest"], ["waist", "Waist", "waist"], ["hips", "Hips", "hips"]];
 const MORE = [["male", "Build", "", 0, 1], ["muscle", "Muscle", "", 0, 1], ["shoulders", "Shoulders"], ["belly", "Belly"], ["glutes", "Bum"], ["arms", "Upper arms", "arm"], ["forearms", "Forearms", "forearm"], ["legs", "Thighs", "thigh"], ["calves", "Calves", "calf"], ["neck", "Neck"], ["legLength", "Leg length"]];
 const TALL = [145, 205];
 const SPOTS = [.5, .62, .38, .72, .28, .82, .18].flatMap((v) => [.5, .57, .43, .64, .36].map((u) => [u, v]));
-const FACE = [["face_w", "Face width"], ["jaw", "Jaw"], ["chin", "Chin"], ["cheek", "Cheekbones"], ["eye_size", "Eye size"], ["eye_tilt", "Eye tilt"], ["nose_w", "Nose width"], ["nose_l", "Nose length"], ["nose_b", "Nose bridge"], ["lips", "Lip fullness"], ["mouth_w", "Mouth width"], ["ears", "Ears"]];
+const FACE = [["face_w", "Face width"], ["jaw", "Jaw"], ["chin", "Chin"], ["cheek", "Cheekbones"], ["eye_size", "Eye size"], ["eye_tilt", "Eye tilt"], ["nose_w", "Nose width"], ["nose_l", "Nose length"], ["nose_b", "Nose bridge"], ["lips", "Lip fullness"], ["mouth_w", "Mouth width"], ["smile", "Smile", "", "", 0, 1], ["ears", "Ears"]];
 const PEOPLE = [["female", "Woman"], ["male", "Man"], ["neutral", "Neutral"]];
 const UNDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
 const TURN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="13" rx="9" ry="4"/><path d="m14 20-3-3 3-2.6"/><path d="M12 9V3"/></svg>';
 const FIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.6" r="2"/><path d="M12 8v7M7.5 10.5 12 9l4.5 1.5M9.5 21l2.5-6 2.5 6"/></svg>';
 const FLIP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M8.5 7 3 17h5.5zM15.5 7 21 17h-5.5z"/></svg>';
+const SHIRT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 7l2 5 2.5-1V20h9v-9l2.5 1 2-5-6-3a3 3 0 0 1-6 0z"/></svg>';
 const HAIR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2.3"/><path d="M6 20v-6a6 6 0 0 1 12 0v6"/><path d="M6 14c3 0 5-1.5 6-3.5 1 2 3 3.5 6 3.5"/></svg>';
+const man = (d) => `<svg viewBox="0 0 48 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="10" r="5.5"/><path d="${d}"/></svg>`;
+const POSE = { relaxed: man("M24 21v17M24 22c-6 1-7 6-7 16M24 22c6 1 7 6 8 16M24 38l-5 20M24 38l5 20"), open: man("M24 21v17M24 22 10 37M24 22l14 15M24 38l-6 20M24 38l6 20"), hip: man("M24 21v17M24 22 12 29l9 7M24 22c6 1 7 6 8 16M24 38l-6 20M24 38l5 20"), up: man("M24 21v17M24 22c-6 1-7 6-7 16M24 22l13-7-5-11M24 38l-5 20M24 38l5 20") };
 const LONG = ["long_straight", "long_waves", "curls_long", "lob", "bob", "ponytail"];      // styles that cover the neck, back or chest
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 /** `wish` is the id of an artist's design the person came here to try. */
 export async function mount(el, A, MF, wish) {
-  const icon = MF.icon, esc = A.esc, stage = el.querySelector(".av-stage"), canvas = stage.querySelector("canvas"), body = el.querySelector(".av-body"), tabs = el.querySelector(".av-tabs"), side = el.querySelector(".av-side"), panel = el.querySelector(".av-panel");
-  const saved = readLook(), D = window.MFD; if (saved && !saved.look.height) saved.look.height = (saved.look.shape || {}).male > .75 ? 180 : 168; let look = { ...clone(DEFAULT_LOOK), ...(saved ? saved.look : {}) }, begun = !!saved, tab = "tattoo", place = -1, tied = true, busy = false, past = [], now = null, sizes = null;
-  const worn = () => begun && tab === "tattoo" && tied && LONG.includes(look.hair) ? { ...look, hair: "bun_high" } : look;      // tied up while a tattoo is being placed
-  const engine = new AvatarEngine(canvas, DATA); window.MFAVATAR = engine;
+  const icon = MF.icon, esc = A.esc, stage = el.querySelector(".av-stage"), canvas = stage.querySelector("canvas"), body = el.querySelector(".av-body"), tabs = el.querySelector(".av-tabs"), side = el.querySelector(".av-side"), panel = el.querySelector(".av-panel"), times = el.querySelector(".av-times");
+  const saved = readLook(), D = window.MFD; if (saved && !saved.look.height) saved.look.height = (saved.look.shape || {}).male > .75 ? 180 : 168; let look = { ...clone(DEFAULT_LOOK), ...(saved ? saved.look : {}) }, begun = !!saved, tab = "tattoo", place = -1, tied = true, dressed = false, busy = false, past = [], now = null, sizes = null;
+  /** What is shown now: while a tattoo is being placed the hair is tied up and the clothes are off; the body and the skin are shown without clothes too. */
+  const worn = () => { const work = begun && tab === "tattoo" && !dressed; return { ...look, ...(work && tied && LONG.includes(look.hair) ? { hair: "bun_high" } : {}), ...(!begun || work || tab === "body" || tab === "skin" ? { wearTop: null, wearBottom: null } : {}) }; };
+  const stance = () => begun && tab === "tattoo" && place >= 0 && PLACES[place][2] || look.pose;      // an arm goes up while its ribs are being looked at
+  const wear = (l = worn()) => { engine.stand(stance()); tattoos && tattoos.setAge(look.age); return engine.setLook(l); }, aimAt = (v, now) => { engine.stand(stance(), now); engine.setView(v, now); };
+  let tattoos = null; const engine = new AvatarEngine(canvas, DATA); window.MFAVATAR = engine;
   engine.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (canvas.isConnected && engine.running) { engine.stop(); el.dispatchEvent(new CustomEvent("av-fail")); } });
   await engine.load(); if (!canvas.isConnected) return engine.dispose();
-  const tattoos = new Tattoos(engine); engine.resize(); engine.setView(begun ? "body" : "full", true); await engine.setLook(worn()); if (!canvas.isConnected) return engine.dispose();
+  tattoos = new Tattoos(engine); tattoos.setAge(look.age, true); engine.resize(); aimAt(begun ? "body" : "full", true); await wear(); if (!canvas.isConnected) return engine.dispose();
 
   // ---------------------------------------------------------------- state, undo, saving
   function state() { return { look: clone(look), tattoos: tattoos.items.map((t) => ({ source: t.source, black: !!t.black, name: t.name, point: tattoos.point(t), size: +t.size.toFixed(4), angle: +t.angle.toFixed(4), opacity: +t.opacity.toFixed(2), flip: t.flip })) }; }
   function files(s) { return s.tattoos.map((t) => t.source.file).filter(Boolean); }
   function commit() { const s = state(); if (JSON.stringify(s) === JSON.stringify(now)) return; past.push(now); if (past.length > 40) past.shift(); now = s; save(); buttons(); }
   function save() { if (begun && !writeLook(now) && !save.told) { save.told = true; A.toast("Your avatar can't be saved in this browser", "shield"); } }
-  async function undo() { if (!past.length || busy) return; busy = true; const s = past.pop(); try { look = clone(s.look); await engine.setLook(worn()); await restore(s.tattoos); now = s; save(); draw(); } finally { busy = false; buttons(); } }
+  async function undo() { if (!past.length || busy) return; busy = true; const s = past.pop(); try { look = clone(s.look); await wear(); await restore(s.tattoos); now = s; save(); draw(); } finally { busy = false; buttons(); } }
   async function paint(source, black) { const c = source.flash ? drawFlash(source.flash, 768) : await getPicture(source.file); return c && inkOf(c, { cut: !!source.cut, black }); }
   async function restore(list) {
     const made = []; for (const t of list || []) { const ink = await paint(t.source, t.black).catch(() => null); if (ink) made.push([ink, t]); } if (!canvas.isConnected) return;
     tattoos.choose(null); for (const t of tattoos.items.slice()) tattoos.remove(t); for (const [ink, t] of made) { const x = tattoos.add(ink, { point: t.point }, t); if (x) x.black = t.black; }
   }
-  let pending = 0; function show() { if (!pending) pending = requestAnimationFrame(() => { pending = 0; engine.setLook(worn()).catch(() => A.toast("This hairstyle didn't load. Check your connection.", "x")); numbers(); }); }
+  let pending = 0; function show() { if (!pending) pending = requestAnimationFrame(() => { pending = 0; wear().catch(() => A.toast("This hairstyle didn't load. Check your connection.", "x")); numbers(); }); }
 
   // ---------------------------------------------------------------- real sizes
   function numbers() { const list = body.querySelectorAll("[data-size]"); if (!list.length) return; if (!sizes) sizes = new Sizes(engine); list.forEach((i) => { if (i !== document.activeElement) i.value = Math.round(i.dataset.size === "height" ? look.height : sizes.read(i.dataset.size)); }); }
@@ -89,12 +96,13 @@ export async function mount(el, A, MF, wish) {
         (tattoos.items.length ? `<button class="btn av-book" data-do="book">${offer()}</button>` : `<p class="av-hint">Pick a spot, then tap an artist’s design. Your own sketch works too.</p>`);
     },
     body: () => `<div class="av-chips">${PEOPLE.map(([id, n]) => `<button class="chip sm" data-person="${id}">${n}</button>`).join("")}</div>` + `<div class="av-chips hscroll">${FIGURES.map((f) => `<button class="chip sm soft" data-figure="${f.id}">${f.name}</button>`).join("")}</div>` + cap("My size") + row("height", "Height", look.height, TALL[0], TALL[1], "height", "cm") + SIZE.map(measure).join("") + `<p class="av-hint">Tap a number to type your own. Weight is estimated from the figure.</p>` + cap("Details") + MORE.map(measure).join("") + reset("body"),
+    pose: () => `<div class="av-poses">${POSES.map((p) => `<button data-pose="${p.id}">${POSE[p.id]}<small>${p.name}</small></button>`).join("")}</div><p class="av-hint">Tattoos stay in place when the figure moves.</p>`,
     skin: () => cap("Tone") + dots("skin", CATALOG.skin) + slider("freckles", "Freckles", look.freckles * 100, 0, 100),
     face: () => cap("Eyes") + dots("eyes", CATALOG.eyes) + cap("Brows") + chips("brows", CATALOG.brows) + sliders(FACE) + reset("face"),
     hair: () => `<div class="av-hair hscroll">${CATALOG.hair.map((h) => `<button data-pick="hair:${h.id}"><img src="${DATA}look/${h.id}.webp" alt="" width="68" height="68" loading="lazy"><small>${h.name}</small></button>`).join("")}</div>` + cap("Colour") + dots("hairColor", CATALOG.hairColor) + cap("Tips") + dots("hairTips", CATALOG.hairColor, true) + cap("Beard") + chips("beard", CATALOG.beard),
     makeup: () => cap("Lips") + dots("lips", CATALOG.lips, true) + flag("gloss", "Lip gloss") + cap("Eyeshadow") + dots("shadow", CATALOG.shadow, true) + flag("liner", "Eyeliner") + cap("Lashes") + chips("lashes", CATALOG.lashes) + cap("Blush") + dots("blush", CATALOG.blush, true),
     nails: () => cap("Colour") + dots("nails", CATALOG.nails, true) + cap("Shape") + chips("nailShape", CATALOG.nailShape) + slider("nailLength", "Length", look.nailLength * 100, 0, 100) + cap("Finish") + chips("nailFinish", CATALOG.nailFinish),
-    wear: () => flag("top", "Top") + flag("bottom", "Bottom") + cap("Colour") + dots("cloth", CATALOG.cloth) + `<p class="av-hint">Take it off to place a tattoo underneath. The figure is a smooth mannequin without intimate details.</p>`
+    wear: () => cap("Top") + chips("wearTop", [{ id: "", name: "None" }, ...CATALOG.wearTop]) + dots("topColor", CATALOG.fabric) + cap("Bottom") + chips("wearBottom", [{ id: "", name: "None" }, ...CATALOG.wearBottom]) + dots("bottomColor", CATALOG.fabric) + `<p class="av-hint">Tattoos under clothes are hidden, as in real life. While you place one the clothes come off.</p>` + cap("Underwear") + flag("top", "Top") + flag("bottom", "Bottom") + dots("cloth", CATALOG.cloth) + `<p class="av-hint">Take it off to place a tattoo underneath. The figure is a smooth mannequin without intimate details.</p>`
   };
   const long = (t) => t.size / Math.min(1, t.aspect), cm = (t) => Math.max(1, Math.round(long(t) * 100)) + " cm", deg = (t) => { let d = Math.round(-t.angle * 180 / Math.PI) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; return d; };
   function draw() {
@@ -111,30 +119,32 @@ export async function mount(el, A, MF, wish) {
   function marks() {
     body.querySelectorAll("[data-pick]").forEach((b) => { const [k, v] = b.dataset.pick.split(":"), on = (look[k] || "") === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     body.querySelectorAll("[data-flag]").forEach((b) => { const k = b.dataset.flag, t = tattoos.chosen, on = k === "t.black" ? t.black : k === "t.cut" ? t.source.cut : look[k]; b.querySelector(".tg").classList.toggle("on", !!on); b.setAttribute("aria-checked", !!on); });
+    body.querySelectorAll("[data-pose]").forEach((b) => { const on = b.dataset.pose === look.pose; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     body.querySelectorAll("[data-person]").forEach((b) => { const m = look.shape.male || 0; b.classList.toggle("on", begun && b.dataset.person === (m > .75 ? "male" : m > .25 ? "neutral" : "female")); });
     body.querySelectorAll("[data-figure]").forEach((b) => { const s = { ...look.shape }; delete s.male; const f = FIGURES.find((x) => x.id === b.dataset.figure).shape, keys = [...SIZE, ...MORE].map((r) => r[0]).filter((k) => k !== "male"); b.classList.toggle("on", keys.every((k) => Math.abs((s[k] || 0) - (f[k] || 0)) < .005)); });
   }
-  function buttons() { stage.classList.toggle("begun", begun); side.innerHTML = `<button class="iconbtn" data-do="undo" aria-label="Undo" title="Undo"${past.length ? "" : " disabled"}>${UNDO}</button>${begun && tab === "tattoo" && LONG.includes(look.hair) ? `<button class="iconbtn${tied ? " on" : ""}" data-do="tie" aria-pressed="${tied}" aria-label="Tie hair up" title="Tie hair up">${HAIR}</button>` : ""}<button class="iconbtn" data-do="turn" aria-label="Turn around" title="Turn around">${TURN}</button><button class="iconbtn" data-do="fit" aria-label="Whole body" title="Whole body">${FIT}</button>`; }
-  function open(id) { tab = id; show(); if (id !== "tattoo") { tattoos.choose(null); engine.setView(VIEW[id]); place = -1; } draw(); const b = tabs.querySelector(".on"); if (b) tabs.scrollTo({ left: b.offsetLeft - tabs.clientWidth / 2 + b.clientWidth / 2, behavior: "smooth" }); body.scrollTop = 0; }
-  function choose(t) { tattoos.choose(t); if (tab !== "tattoo") { tab = "tattoo"; show(); } draw(); }
+  function buttons() { stage.classList.toggle("begun", begun); times.hidden = !(begun && tab === "tattoo" && tattoos.items.length); times.innerHTML = AGES.map((a) => `<button data-age="${a.id}" aria-pressed="${a.id === look.age}" class="${a.id === look.age ? "on" : ""}">${a.name}</button>`).join(""); side.innerHTML = `<button class="iconbtn" data-do="undo" aria-label="Undo" title="Undo"${past.length ? "" : " disabled"}>${UNDO}</button>${begun && tab === "tattoo" ? `<button class="iconbtn${dressed ? " on" : ""}" data-do="dress" aria-pressed="${dressed}" aria-label="With clothes" title="With clothes">${SHIRT}</button>` : ""}${begun && tab === "tattoo" && !dressed && LONG.includes(look.hair) ? `<button class="iconbtn${tied ? " on" : ""}" data-do="tie" aria-pressed="${tied}" aria-label="Tie hair up" title="Tie hair up">${HAIR}</button>` : ""}<button class="iconbtn" data-do="turn" aria-label="Turn around" title="Turn around">${TURN}</button><button class="iconbtn" data-do="fit" aria-label="Whole body" title="Whole body">${FIT}</button>`; }
+  function open(id) { tab = id; show(); if (id !== "tattoo") { tattoos.choose(null); place = -1; aimAt(VIEW[id]); } draw(); const b = tabs.querySelector(".on"); if (b) tabs.scrollTo({ left: b.offsetLeft - tabs.clientWidth / 2 + b.clientWidth / 2, behavior: "smooth" }); body.scrollTop = 0; }
+  function undress() { if (dressed) { dressed = false; show(); } }
+  function choose(t) { if (t) undress(); tattoos.choose(t); if (tab !== "tattoo") { tab = "tattoo"; show(); } draw(); }
   async function person(id) {
-    const first = !begun, keep = { skin: look.skin, hairColor: look.hairColor, eyes: look.eyes }; look = { ...clone(first ? DEFAULT_LOOK : look), ...clone(PRESETS[id]), ...(first ? {} : keep) }; begun = true; await engine.setLook(first ? { ...look, hair: LONG.includes(look.hair) ? "bun_high" : look.hair } : worn());
-    if (first) { past = []; now = state(); save(); tab = "tattoo"; place = 0; engine.setView(PLACES[0][1]); draw(); if (wish) await want(); } else { delete look.fit; commit(); draw(); }
+    const first = !begun, keep = { skin: look.skin, hairColor: look.hairColor, eyes: look.eyes }; look = { ...clone(first ? DEFAULT_LOOK : look), ...clone(PRESETS[id]), ...(first ? {} : keep) }; begun = true; await wear(first ? { ...look, hair: LONG.includes(look.hair) ? "bun_high" : look.hair } : worn());
+    if (first) { past = []; now = state(); save(); tab = "tattoo"; place = 0; aimAt(PLACES[0][1]); draw(); if (wish) await want(); } else { delete look.fit; commit(); draw(); }
   }
 
   // ---------------------------------------------------------------- tattoos
   async function add(source, name, size) {
     if (busy) return; if (tattoos.items.length >= LIMITS.count) return A.toast("That's " + LIMITS.count + " tattoos. Remove one to add another.", "x"); busy = true;
     try {
-      const ink = await paint(source, false); if (!ink) return A.toast("This picture looks empty. Try another one.", "x");
-      if (place < 0 && engine.goal.h > 1.1) { place = 0; engine.setView(PLACES[0][1]); }      // from far away the middle is the underwear, start with the arm
+      undress(); const ink = await paint(source, false); if (!ink) return A.toast("This picture looks empty. Try another one.", "x");
+      if (place < 0 && engine.goal.h > 1.1) { place = 0; aimAt(PLACES[0][1], true); }      // from far away the middle is the underwear, start with the arm
       engine.settle(); let at = null; let limb = null;
       const apart = (p) => { const a = tattoos.point({ at: p }); return tattoos.items.every((t) => Math.hypot(...tattoos.point(t).map((x, k) => x - a[k])) * engine.scale > (long(t) + size) * .45); };
       for (const [u, v] of SPOTS) { const p = tattoos.pickAt(u, v); if (!p) continue; if (!at) { at = p; limb = part(p).bone; } if (part(p).bone === limb && apart(p)) { at = p; break; } }      // the middle, or the nearest free spot on the same part of the body
-      if (!at) { engine.setView(PLACES[0][1], true); at = tattoos.pickAt(.5, .5); } const t = tattoos.add(ink, at, { source, name, size: ink.width >= ink.height ? size : size * ink.width / ink.height }); if (!t) return; choose(t); commit();
+      if (!at) { aimAt(PLACES[0][1], true); at = tattoos.pickAt(.5, .5); } const t = tattoos.add(ink, at, { source, name, size: ink.width >= ink.height ? size : size * ink.width / ink.height }); if (!t) return; choose(t); commit();
     } finally { busy = false; }
   }
-  function want() { const d = D.get(wish); if (!d) return; tab = "tattoo"; if (place < 0) { place = 0; engine.setView(PLACES[0][1]); } return addDesign(d); }
+  function want() { const d = D.get(wish); if (!d) return; tab = "tattoo"; if (place < 0) { place = 0; aimAt(PLACES[0][1]); } return addDesign(d); }
   function addDesign(d) { return add(d.flash ? { flash: d.flash, design: d.id } : { file: d.file, cut: d.cut, design: d.id }, d.name, d.cm / 100); }
   async function upload(file) {
     try { const pic = await readPicture(file), key = await putPicture(pic); await add({ file: key, cut: !!paperOf(pic) }, "Your design", .12); }
@@ -168,7 +178,8 @@ export async function mount(el, A, MF, wish) {
     if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === "AbortError") return; } }
     const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
-  function book() {
+  async function book() {
+    if (dressed) { dressed = false; await wear(); buttons(); }      // the artist needs to see the tattoo
     const all = tattoos.items, src = pictureOf(all.some(visible) ? null : all[all.length - 1]), P = MF.PEOPLE, mine = all.filter(design), once = mine.filter((t, i) => mine.findIndex((x) => x.source.design === t.source.design) === i), note = "Tried on my avatar: " + all.map(about).join("; ") + ".";
     const artists = (window.MFC ? window.MFC.MASTERS : []).filter((k) => P[k].cat && P[k].cat.indexOf("Tattoo") >= 0);
     const how = once.length ? once.map((t) => { const d = design(t); return `<button class="av-offer" data-take="${all.indexOf(t)}"><img src="${P[d.by].av}" alt="" width="44" height="44"><span><b>${esc(d.name)} by ${esc(P[d.by].short)}</b><small>${esc(where(t))}, about ${cm(t)}</small></span><em>€${d.price}</em></button>`; }).join("") : "";
@@ -185,20 +196,22 @@ export async function mount(el, A, MF, wish) {
   el.querySelector(".av-grab").addEventListener("click", () => { const m = panel.classList.toggle("min"); el.querySelector(".av-grab").setAttribute("aria-expanded", !m); });
   const act = async (what) => {
     const t = tattoos.chosen;
-    if (what === "undo") return undo(); if (what === "turn") return engine.turn(); if (what === "tie") { tied = !tied; show(); return buttons(); } if (what === "fit") { place = -1; engine.setView("full"); if (tab === "tattoo" && !t) draw(); return; } if (what === "book") return book(); if (!t) return;
+    if (what === "undo") return undo(); if (what === "turn") return engine.turn(); if (what === "tie") { tied = !tied; show(); return buttons(); }
+    if (what === "dress") { dressed = !dressed; if (dressed) { if (t) tattoos.choose(null); if (!look.wearTop && !look.wearBottom) { look.wearTop = "tee"; look.wearBottom = "jeans"; commit(); A.toast("Dressed. Pick other clothes under Clothes.", "check"); } } show(); return draw(); } if (what === "fit") { place = -1; aimAt("full"); if (tab === "tattoo" && !t) draw(); return; } if (what === "book") return book(); if (!t) return;
     if (what === "done") { choose(null); return commit(); } if (what === "remove") { tattoos.remove(t); draw(); return commit(); } if (what === "flip") { tattoos.set(t, { flip: !t.flip }); return commit(); }
     if (what === "copy") { if (tattoos.items.length >= LIMITS.count) return A.toast("That's " + LIMITS.count + " tattoos. Remove one to add another.", "x"); const p = tattoos.point(t); p[1] -= t.size * .5; const c = tattoos.add(t.ink, { point: p }, { source: clone(t.source), name: t.name, size: t.size, angle: t.angle, opacity: t.opacity, flip: t.flip }); if (c) { c.black = t.black; choose(c); commit(); } }
   };
+  times.addEventListener("click", (e) => { const b = e.target.closest("[data-age]"); if (!b || b.dataset.age === look.age) return; look.age = b.dataset.age; tattoos.setAge(look.age); buttons(); commit(); });
   side.addEventListener("click", (e) => { const b = e.target.closest("[data-do]"); if (b) act(b.dataset.do); });
   el.addEventListener("click", (e) => { if (e.target.closest("[data-shot]")) book(); });
   body.addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
-    if (d.do) return act(d.do); if (d.person) return person(d.person); if (d.design) return addDesign(D.get(d.design));
-    if (d.figure) { look.shape = { male: look.shape.male || 0, ...FIGURES.find((f) => f.id === d.figure).shape }; delete look.fit; show(); sync(); marks(); return commit(); }
-    if (d.place) { place = +d.place; engine.setView(PLACES[place][1]); body.querySelectorAll("[data-place]").forEach((x) => x.classList.toggle("on", x === b)); return; }
+    if (d.do) return act(d.do); if (d.pose) { look.pose = d.pose; aimAt(VIEW.pose); marks(); return commit(); } if (d.person) return person(d.person); if (d.design) return addDesign(D.get(d.design));
+    if (d.figure) { const own = Object.fromEntries(Object.entries(look.shape).filter(([k]) => k === "male" || FACE.some((f) => f[0] === k))); look.shape = { ...own, ...FIGURES.find((f) => f.id === d.figure).shape }; delete look.fit; show(); sync(); marks(); return commit(); }
+    if (d.place) { place = +d.place; aimAt(PLACES[place][1]); body.querySelectorAll("[data-place]").forEach((x) => x.classList.toggle("on", x === b)); return; }
     if (d.pick) { const [k, v] = d.pick.split(":"); look[k] = v || null; if (k === "nails" && v && look.nailLength < .1) look.nailLength = .1; show(); marks(); return commit(); }
     if (d.flag) { const t = tattoos.chosen; if (d.flag.startsWith("t.")) { if (d.flag === "t.black") t.black = !t.black; else t.source = { ...t.source, cut: !t.source.cut }; const ink = await paint(t.source, t.black); if (ink && tattoos.items.includes(t)) { tattoos.repaint(t, ink); if (tattoos.chosen === t) tattoos.choose(t); } } else { look[d.flag] = !look[d.flag]; show(); } marks(); return commit(); }
-    if (d.reset) { for (const [k] of d.reset === "body" ? [...SIZE, ...MORE] : FACE) if (k !== "male") delete look.shape[k]; if (d.reset === "body") { const p = PRESETS[look.shape.male > .75 ? "male" : look.shape.male > .25 ? "neutral" : "female"]; look.shape = { ...look.shape, ...p.shape, male: look.shape.male || 0 }; look.height = p.height; delete look.fit; } show(); sync(); marks(); return commit(); }
+    if (d.reset) { for (const [k] of d.reset === "body" ? [...SIZE, ...MORE] : FACE) if (k !== "male") delete look.shape[k]; if (d.reset === "body") { const p = PRESETS[look.shape.male > .75 ? "male" : look.shape.male > .25 ? "neutral" : "female"]; look.shape = { ...look.shape, ...p.shape, male: look.shape.male || 0 }; look.height = p.height; delete look.fit; } else { const p = PRESETS[look.shape.male > .75 ? "male" : look.shape.male > .25 ? "neutral" : "female"].shape; for (const [k] of FACE) if (p[k] != null) look.shape[k] = p[k]; } show(); sync(); marks(); return commit(); }
   });
   body.addEventListener("input", (e) => {
     const i = e.target, k = i.dataset.range; if (!k) return; const v = +i.value; i.style.cssText = fill(v, +i.min, +i.max); const out = i.parentElement.querySelector("output"), t = tattoos.chosen;

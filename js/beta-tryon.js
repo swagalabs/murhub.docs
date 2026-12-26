@@ -9,7 +9,7 @@
       if (A.age() < 18) return bar() + '<div class="empty"><div class="blob">' + icon("lock") + "</div><h2>Available from 18</h2><p>Tattoo try-on and tattoo booking open when you turn 18. You can still save tattoo work you like.</p></div>";
       return '<div class="av-stage"><canvas tabindex="0" role="img" aria-label="Your avatar. Drag to turn it, pinch or scroll to zoom. Arrow keys turn it too."></canvas>' +
         '<div class="av-load"><div class="blob">' + icon("brush") + "</div><p>Getting your avatar ready…</p></div>" +
-        bar('<button class="iconbtn" data-shot aria-label="Take a picture" title="Take a picture">' + icon("camera") + "</button>") + '<div class="av-side"></div></div>' +
+        bar('<button class="iconbtn" data-shot aria-label="Take a picture" title="Take a picture">' + icon("camera") + "</button>") + '<div class="av-times" role="group" aria-label="How the tattoo looks over time" hidden></div><div class="av-side"></div></div>' +
         '<div class="av-panel first"><button class="av-grab" aria-label="Show or hide the tools" aria-expanded="true"><i></i></button><div class="av-tabs hscroll" role="tablist"></div><div class="av-body"></div></div>';
     },
     mount: function (el, q) {

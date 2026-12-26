@@ -1,5 +1,5 @@
 /* Morfana beta — offline cache. Bump VERSION after every change so phones pick it up. */
-var VERSION = "morfana-beta-14";
+var VERSION = "morfana-beta-15";
 var FILES = [
 "./",
 "beta.html",
@@ -21,6 +21,7 @@ var FILES = [
 "js/vendor/three.min.js",
 "js/avatar/catalog.js",
 "js/avatar/engine.js",
+"js/avatar/clothes.js",
 "js/avatar/flash.js",
 "js/avatar/hair.js",
 "js/avatar/materials.js",
