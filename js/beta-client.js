@@ -451,7 +451,7 @@
         '<span class="pst"><b>' + S.myPosts.length + "</b> posts · <b>" + Object.keys(S.following).length + "</b> following</span></span>" +
         '<button class="pill ghost editp" data-act="toast" data-msg="Edit profile: photo, name, bio">' + icon("edit") + "Edit</button></div>" +
         '<h3 class="lbl">Tools</h3><div class="tools hscroll">' +
-        '<button class="toolcard" data-go="tryon"><span class="ic">' + icon("brush") + "</span><b>Tattoo try-on</b><small>On your own 3D avatar</small><em>18+</em></button>" +
+        '<button class="toolcard" data-go="tryon"><span class="ic">' + icon("brush") + "</span><b>Tattoo try-on</b><small>On your avatar or photo</small><em>18+</em></button>" +
         '<button class="toolcard soon" data-act="toast" data-msg="Nail try-on is planned after the MVP"><span class="ic">' + icon("sparkle") + "</span><b>Nail try-on</b><small>Colours on your hand</small><em>Soon</em></button>" +
         '<button class="toolcard soon" data-act="toast" data-msg="Piercing try-on is planned after the MVP"><span class="ic">' + icon("star") + "</span><b>Piercing try-on</b><small>Pick type and spot</small><em>Soon</em></button></div>" +
         '<button class="switch-card" data-act="toast" data-msg="Master mode comes in the next build">' + icon("brush") + "<span><b>Are you a master?</b>Switch to a master account — same login</span>" + icon("next") + "</button>" +

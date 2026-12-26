@@ -13,11 +13,9 @@ function sign(g, x, y, s, accent, second, text, name) {
 function pill(g, x, y, label, px, fill, ink) { g.save(); g.font = FONT(800, px); const w = g.measureText(label).width + px * 1.5, h = px * 2; g.fillStyle = fill; g.beginPath(); g.roundRect(x - w / 2, y, w, h, h / 2); g.fill(); g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(label, x, y + h * .53); g.restore(); }
 function fit(g, text, weight, px, room) { g.font = FONT(weight, px); while (px > 12 && g.measureText(text).width > room) g.font = FONT(weight, px -= 1); return px; }
 
-/** The same view twice, without and with the tattoos. `style`: {colours, text, muted, accent, second, name}. */
-export function beforeAfter(engine, tattoos, style, title) {
-  const W = 1080, H = 1350, half = W / 2 - 6, top = H - 130, c = document.createElement("canvas"), g = c.getContext("2d"), chosen = tattoos.chosen; c.width = W; c.height = H; tattoos.choose(null);
-  const shot = (on) => { tattoos.items.forEach((t) => { t.mesh.visible = on; }); return engine.snapshot(half, top, style.colours); };
-  const was = engine.view.h; engine.view.h = Math.max(was, .60); const a = shot(false), b = shot(true); engine.view.h = was; if (chosen) tattoos.choose(chosen);
+/** The same view twice, without and with the tattoos. `shot(w, h, on)` draws one half; `style`: {colours, text, muted, accent, second, name}. */
+export function beforeAfter(shot, style, title) {
+  const W = 1080, H = 1350, half = W / 2 - 6, top = H - 130, c = document.createElement("canvas"), g = c.getContext("2d"), a = shot(half, top, false), b = shot(half, top, true); c.width = W; c.height = H;
   g.fillStyle = style.colours[0]; g.fillRect(0, 0, W, H); g.drawImage(a, 0, 0); g.drawImage(b, half + 12, 0); pill(g, half / 2, 34, "Before", 30, "rgba(255,255,255,.92)", "#2a211f"); pill(g, half * 1.5 + 12, 34, "After", 30, style.accent, "#fff");
   g.fillStyle = style.text; g.textBaseline = "middle"; g.textAlign = "left"; fit(g, title, 800, 36, W - 420); g.fillText(title, 44, H - 64); g.font = FONT(900, 40); sign(g, W - 86 - g.measureText(style.name).width - 44, H - 64, 36, style.accent, style.second, style.text, style.name); return c;
 }

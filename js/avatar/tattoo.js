@@ -6,13 +6,13 @@ export const LIMITS = { bytes: 12e6, side: 8000, keep: 1024, count: 12, triangle
 const TYPES = [["image/png", [0x89, 0x50, 0x4e, 0x47]], ["image/jpeg", [0xff, 0xd8, 0xff]], ["image/webp", [0x52, 0x49, 0x46, 0x46]]];
 
 /** Read a picture the person picked: checks what the file really is, limits its size and drops everything but the pixels. */
-export async function readPicture(file) {
-  if (file.size > LIMITS.bytes) throw new Error("This picture is over 12 MB. Try a smaller one.");
+export async function readPicture(file, most = LIMITS) {
+  if (file.size > most.bytes) throw new Error(`This picture is over ${Math.round(most.bytes / 1e6)} MB. Try a smaller one.`);
   const b = new Uint8Array(await file.slice(0, 12).arrayBuffer()), t = TYPES.find(([, m]) => m.every((x, i) => b[i] === x));
   if (!t || (t[0] === "image/webp" && String.fromCharCode(...b.slice(8, 12)) !== "WEBP")) throw new Error("Use a PNG, JPEG or WebP picture.");
   let img; try { img = await createImageBitmap(new Blob([file], { type: t[0] })); } catch (e) { throw new Error("This picture can't be opened. It may be damaged."); }
-  if (Math.max(img.width, img.height) > LIMITS.side) { img.close(); throw new Error("This picture is larger than 8000 pixels. Try a smaller one."); }
-  const k = Math.min(1, LIMITS.keep / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+  if (Math.max(img.width, img.height) > most.side) { img.close(); throw new Error(`This picture is larger than ${most.side} pixels. Try a smaller one.`); }
+  const k = Math.min(1, most.keep / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
   const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, c.width, c.height); img.close(); return c;
 }
 

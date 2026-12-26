@@ -6,6 +6,7 @@ import { Sizes } from "./sizes.js";
 import { drawFlash } from "./flash.js";
 import { beforeAfter, film, canFilm } from "./film.js";
 import { readLook, writeLook, forgetLook, putPicture, getPicture, keepPictures } from "./store.js";
+import { openPhoto, photoFiles } from "./photo.js";
 
 const HERE = new URL(".", import.meta.url), DATA = new URL("../../avatar/", HERE).href;
 const TABS = [["tattoo", "Tattoo"], ["body", "Body"], ["pose", "Pose"], ["skin", "Skin"], ["face", "Face"], ["hair", "Hair"], ["makeup", "Makeup"], ["nails", "Nails"], ["wear", "Clothes"]];
@@ -30,8 +31,8 @@ const POSE = { relaxed: man("M24 21v17M24 22c-6 1-7 6-7 16M24 22c6 1 7 6 8 16M24
 const LONG = ["long_straight", "long_waves", "curls_long", "lob", "bob", "ponytail"];      // styles that cover the neck, back or chest
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
-/** `wish` is the id of an artist's design the person came here to try. */
-export async function mount(el, A, MF, wish) {
+/** `wish` is the id of an artist's design the person came here to try, `onPhoto` opens it on their photo. */
+export async function mount(el, A, MF, wish, onPhoto) {
   const icon = MF.icon, esc = A.esc, stage = el.querySelector(".av-stage"), canvas = stage.querySelector("canvas"), body = el.querySelector(".av-body"), tabs = el.querySelector(".av-tabs"), side = el.querySelector(".av-side"), panel = el.querySelector(".av-panel"), times = el.querySelector(".av-times");
   const saved = readLook(), D = window.MFD; if (saved && !saved.look.height) saved.look.height = (saved.look.shape || {}).male > .75 ? 180 : 168; let look = { ...clone(DEFAULT_LOOK), ...(saved ? saved.look : {}) }, begun = !!saved, tab = "tattoo", place = -1, tied = true, dressed = false, busy = false, past = [], now = null, sizes = null;
   /** What is shown now: while a tattoo is being placed the hair is tied up and the clothes are off; the body and the skin are shown without clothes too. */
@@ -88,7 +89,7 @@ export async function mount(el, A, MF, wish) {
   const cap = (t) => `<h3 class="av-cap">${t}</h3>`;
   const reset = (keys) => `<button class="link av-reset" data-reset="${keys}">Reset these</button>`;
   const PAGE = {
-    start: () => `<div class="av-start"><h2>Who are we drawing on?</h2><p>Pick a starting point. Everything can be changed later.</p><div class="av-people">${PEOPLE.map(([id, name]) => `<button data-person="${id}"><img src="${DATA}look/${id}.webp" alt="" width="96" height="120"><b>${name}</b></button>`).join("")}</div></div>`,
+    start: () => `<div class="av-start"><h2>Who are we drawing on?</h2><p>Pick a starting point. Everything can be changed later.</p><div class="av-people">${PEOPLE.map(([id, name]) => `<button data-person="${id}"><img src="${DATA}look/${id}.webp" alt="" width="96" height="120"><b>${name}</b></button>`).join("")}</div><button class="link av-reset" data-mode="photo">Or use a photo of your arm or leg</button></div>`,
     tattoo: () => {
       const t = tattoos.chosen, d = t && design(t); if (t) return `<div class="av-tools"><b class="grow">${esc(t.name)}${d ? `<small>${esc(MF.PEOPLE[d.by].short)} · €${d.price}</small>` : ""}</b><button data-do="flip" aria-label="Mirror" title="Mirror">${FLIP}</button><button data-do="copy" aria-label="Duplicate" title="Duplicate">${icon("plus")}</button><button data-do="remove" aria-label="Remove" title="Remove">${icon("x")}</button><button class="ok" data-do="done" aria-label="Done" title="Done">${icon("check")}</button></div>` +
         slider("t.size", "Size", long(t) * 1000, LIMITS.min * 1000, LIMITS.max * 1000, "", "", cm(t)) + slider("t.angle", "Turn", deg(t), -180, 180, "", "", deg(t) + "°") + slider("t.opacity", "Ink", t.opacity * 100, 20, 100, "", "", Math.round(t.opacity * 100) + "%") +
@@ -116,7 +117,7 @@ export async function mount(el, A, MF, wish) {
   const design = (t) => t.source.design ? D.get(t.source.design) : null;
   /** Designs by the artist the person came from go first. */
   function designs() { const by = wish && D.get(wish) ? D.get(wish).by : null, l = D.all(); return by ? l.filter((d) => d.by === by).concat(l.filter((d) => d.by !== by)) : l; }
-  function offer() { const l = tattoos.items.map(design), d = l.length === 1 && l[0]; return d ? `Book it with ${esc(MF.PEOPLE[d.by].short)} · €${d.price}` : l.some(Boolean) ? "Book it with the artist" : "Show it to a tattoo artist"; }
+  function offer(items = tattoos.items) { const l = items.map(design), d = l.length === 1 && l[0]; return d ? `Book it with ${esc(MF.PEOPLE[d.by].short)} · €${d.price}` : l.some(Boolean) ? "Book it with the artist" : "Show it to a tattoo artist"; }
   function marks() {
     body.querySelectorAll("[data-pick]").forEach((b) => { const [k, v] = b.dataset.pick.split(":"), on = (look[k] || "") === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     body.querySelectorAll("[data-flag]").forEach((b) => { const k = b.dataset.flag, t = tattoos.chosen, on = k === "t.black" ? t.black : k === "t.cut" ? t.source.cut : look[k]; b.querySelector(".tg").classList.toggle("on", !!on); b.setAttribute("aria-checked", !!on); });
@@ -128,6 +129,7 @@ export async function mount(el, A, MF, wish) {
   function open(id) { tab = id; show(); if (id !== "tattoo") { tattoos.choose(null); place = -1; aimAt(VIEW[id]); } draw(); const b = tabs.querySelector(".on"); if (b) tabs.scrollTo({ left: b.offsetLeft - tabs.clientWidth / 2 + b.clientWidth / 2, behavior: "smooth" }); body.scrollTop = 0; }
   function undress() { if (dressed) { dressed = false; show(); } }
   function choose(t) { if (t) undress(); tattoos.choose(t); if (tab !== "tattoo") { tab = "tattoo"; show(); } draw(); }
+  choose.none = () => { if (tattoos.chosen) { tattoos.choose(null); draw(); } };
   async function person(id) {
     const first = !begun, keep = { skin: look.skin, hairColor: look.hairColor, eyes: look.eyes }; look = { ...clone(first ? DEFAULT_LOOK : look), ...clone(PRESETS[id]), ...(first ? {} : keep) }; begun = true; await wear(first ? { ...look, hair: LONG.includes(look.hair) ? "bun_high" : look.hair } : worn());
     if (first) { past = []; now = state(); save(); tab = "tattoo"; place = 0; aimAt(PLACES[0][1]); draw(); if (wish) await want(); } else { delete look.fit; commit(); draw(); }
@@ -174,37 +176,60 @@ export async function mount(el, A, MF, wish) {
     if (y < .10) return s + "foot"; if (y < .46) return s + (front ? "shin" : "calf"); if (y < .80) return s + "thigh"; const mid = Math.abs(x) < .03 ? "" : s;
     if (!front) return y > 1.12 ? mid + "upper back" : y > .98 ? mid + "lower back" : s + "buttock"; return Math.abs(B.baseNormal[3 * v]) > .75 ? s + (y > 1 ? "ribs" : "hip") : y > 1.18 ? mid + "chest" : y > .93 ? mid + "belly" : s + "hip";
   }
-  const about = (t) => `${t.name}, about ${cm(t)}, ${where(t)}`;
   async function give(src) {
     const app = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.share; if (app) return app.postMessage(typeof src === "string" ? src : await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(src); }));      // inside the iPhone app (ios/)
     const b = typeof src === "string" ? await (await fetch(src)).blob() : src, f = new File([b], "morfana-tattoo." + ({ "video/mp4": "mp4", "video/webm": "webm" }[b.type] || "jpg"), { type: b.type || "image/jpeg" });
     if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === "AbortError") return; } }
     const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
+  /** Save, share or book what is on the avatar now. */
   async function book() {
     const clothed = dressed; if (dressed) { dressed = false; await wear(); buttons(); }      // the artist needs to see the tattoo
-    const all = tattoos.items, src = pictureOf(all.some(visible) ? null : all[all.length - 1]), P = MF.PEOPLE, mine = all.filter(design), once = mine.filter((t, i) => mine.findIndex((x) => x.source.design === t.source.design) === i), note = "Tried on my avatar: " + all.map(about).join("; ") + ".";
+    const all = tattoos.items, src = pictureOf(all.some(visible) ? null : all[all.length - 1]), main = () => all.find(visible) || all[all.length - 1];
+    handOver({
+      all, src, where, cm, heading: all.length ? "Take it to the artist" : "Your avatar", text: all.length ? "This picture goes with your booking, so the artist sees the exact spot and size." : "", word: "Tried on my avatar", pictureOf: (t) => visible(t) ? src : pictureOf(t),
+      both: all.length ? (look, title) => {
+        pictureOf(main()); const chosen = tattoos.chosen, was = engine.view.h; tattoos.choose(null); engine.view.h = Math.max(was, .60); const c = beforeAfter((w, h, on) => { all.forEach((t) => { t.mesh.visible = on; }); return engine.snapshot(w, h, look.colours); }, look, title);
+        engine.view.h = was; if (chosen) tattoos.choose(chosen); return c.toDataURL("image/jpeg", .9);
+      } : null,
+      film: canFilm() ? (out, title, progress) => {
+        let f = null, off = false; const run = async () => { try { if (clothed) { dressed = true; await wear(); } if (off) throw new DOMException("stopped", "AbortError"); f = film(engine, tattoos, main() ? facing(main()) : null, out, style(), title, progress); return await f.done; } finally { if (clothed) { dressed = false; await wear(); } } };
+        return { done: run(), stop() { off = true; if (f) f.stop(); } };
+      } : null
+    });
+  }
+  /** The sheet for sharing and booking, for the avatar and for the photo. `o`: all tattoos, src picture, where(t), cm(t), pictureOf(t), both(style, title) for before / after, film(canvas, title, progress) for a clip, and the words. */
+  function handOver(o) {
+    const { all, src } = o, P = MF.PEOPLE, mine = all.filter(design), once = mine.filter((t, i) => mine.findIndex((x) => x.source.design === t.source.design) === i), note = o.word + ": " + all.map((t) => `${t.name}, about ${o.cm(t)}, ${o.where(t)}`).join("; ") + ".";
     const artists = (window.MFC ? window.MFC.MASTERS : []).filter((k) => P[k].cat && P[k].cat.indexOf("Tattoo") >= 0);
-    const how = once.length ? once.map((t) => { const d = design(t); return `<button class="av-offer" data-take="${all.indexOf(t)}"><img src="${P[d.by].av}" alt="" width="44" height="44"><span><b>${esc(d.name)} by ${esc(P[d.by].short)}</b><small>${esc(where(t))}, about ${cm(t)}</small></span><em>€${d.price}</em></button>`; }).join("") : "";
+    const how = once.length ? once.map((t) => { const d = design(t); return `<button class="av-offer" data-take="${all.indexOf(t)}"><img src="${P[d.by].av}" alt="" width="44" height="44"><span><b>${esc(d.name)} by ${esc(P[d.by].short)}</b><small>${esc(o.where(t))}, about ${o.cm(t)}</small></span><em>€${d.price}</em></button>`; }).join("") : "";
     let shared = src, clip = null, take = null; const only = once.length === 1 && all.length === 1 ? design(once[0]) : null, title = only ? `${only.name} by ${P[only.by].short}` : all.length === 1 ? all[0].name : all.length ? "My tattoo ideas" : "My avatar";
-    A.sheet(`<h2>${all.length ? "Take it to the artist" : "Your avatar"}</h2>${all.length ? '<p class="sub" style="margin:0 0 12px">This picture goes with your booking, so the artist sees the exact spot and size.</p>' : ""}<div class="av-kind" role="group" aria-label="What to share">${[["picture", "Picture"], ...(all.length ? [["both", "Before / after"]] : []), ...(canFilm() ? [["film", "Video"]] : [])].map(([k, n], i) => `<button data-kind="${k}" class="${i ? "" : "on"}" aria-pressed="${!i}">${n}</button>`).join("")}</div><div class="av-frame"><img class="av-shot" src="${src}" alt="Your avatar${all.length ? " with the tattoo" : ""}"></div>${how}<div class="stack">${!how && all.length ? artists.slice(0, 1).map((k) => `<button class="btn" data-artist="${k}">Book with ${esc(P[k].short || P[k].name)}</button>`).join("") : ""}<button class="btn ghost" data-save>Save or share the picture</button></div>${!how && all.length && artists.length > 1 ? `<h3 class="av-cap">Or another artist</h3><div class="av-chips hscroll av-more">${artists.slice(1).map((k) => `<button class="chip sm" data-artist="${k}">${esc(P[k].short || P[k].name)}</button>`).join("")}</div>` : ""}`, (sh, close) => {
+    A.sheet(`<h2>${o.heading}</h2>${o.text ? `<p class="sub" style="margin:0 0 12px">${o.text}</p>` : ""}<div class="av-kind" role="group" aria-label="What to share">${[["picture", "Picture"], ...(o.both ? [["both", "Before / after"]] : []), ...(o.film ? [["film", "Video"]] : [])].map(([k, n], i) => `<button data-kind="${k}" class="${i ? "" : "on"}" aria-pressed="${!i}">${n}</button>`).join("")}</div><div class="av-frame"><img class="av-shot" src="${src}" alt="${o.heading}"></div>${how}<div class="stack">${!how && all.length ? artists.slice(0, 1).map((k) => `<button class="btn" data-artist="${k}">Book with ${esc(P[k].short || P[k].name)}</button>`).join("") : ""}<button class="btn ghost" data-save>Save or share the picture</button></div>${!how && all.length && artists.length > 1 ? `<h3 class="av-cap">Or another artist</h3><div class="av-chips hscroll av-more">${artists.slice(1).map((k) => `<button class="chip sm" data-artist="${k}">${esc(P[k].short || P[k].name)}</button>`).join("")}</div>` : ""}`, (sh, close) => {
       const frame = sh.querySelector(".av-frame"), save = sh.querySelector("[data-save]"), still = (s, alt) => { shared = s; frame.innerHTML = `<img class="av-shot" src="${s}" alt="${alt}">`; save.disabled = false; save.textContent = "Save or share the picture"; };
       const play = (c) => { shared = c.blob; frame.innerHTML = '<video class="av-shot" autoplay loop muted playsinline></video>'; frame.firstChild.src = c.url; save.disabled = false; save.textContent = "Save or share the video"; };
       const present = async (k) => {
-        if (take) { take.stop(); await take.done.catch(() => {}); take = null; } sh.querySelectorAll("[data-kind]").forEach((b) => { const on = b.dataset.kind === k; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
-        if (k === "picture") return still(src, "Your avatar"); if (k === "both") { const main = all.find(visible) || all[all.length - 1]; pictureOf(main); return still(beforeAfter(engine, tattoos, style(), title).toDataURL("image/jpeg", .9), "Before and after"); } if (clip) return play(clip);
-        frame.innerHTML = '<canvas class="av-shot"></canvas><div class="av-bar"><i></i></div>'; save.disabled = true; save.textContent = "Filming, about 8 seconds…"; const i = frame.querySelector("i"), main = all.find(visible) || all[all.length - 1];
-        try {
-          if (clothed) { dressed = true; await wear(); } const mine = take = film(engine, tattoos, main ? facing(main) : null, frame.querySelector("canvas"), style(), title, (u) => { i.style.width = u * 100 + "%"; }), c = await mine.done; take = null; if (!sh.isConnected) return; clip = { ...c, url: URL.createObjectURL(c.blob) }; play(clip);
-        } catch (e) { take = null; if (e.name !== "AbortError" && sh.isConnected) { A.toast("This phone can’t make videos here. The picture works.", "x"); present("picture"); } }
-        finally { if (clothed) { dressed = false; await wear(); } }
+        if (take) { const t = take; take = null; t.stop(); await t.done.catch(() => {}); } sh.querySelectorAll("[data-kind]").forEach((b) => { const on = b.dataset.kind === k; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+        if (k === "picture") return still(src, o.heading); if (k === "both") return still(o.both(style(), title), "Before and after"); if (clip) return play(clip);
+        frame.innerHTML = '<canvas class="av-shot"></canvas><div class="av-bar"><i></i></div>'; save.disabled = true; save.textContent = "Filming, about 8 seconds…"; const i = frame.querySelector("i"), mine = take = o.film(frame.querySelector("canvas"), title, (u) => { i.style.width = u * 100 + "%"; });
+        try { const c = await mine.done; if (take === mine) take = null; if (!sh.isConnected) return; clip = { ...c, url: URL.createObjectURL(c.blob) }; play(clip); }
+        catch (e) { if (take === mine) take = null; if (e.name !== "AbortError" && sh.isConnected) { console.error(e); A.toast("This phone can’t make videos here. The picture works.", "x"); present("picture"); } }
       };
       sh.addEventListener("click", (e) => {
-        const kind = e.target.closest("[data-kind]"); if (kind) return present(kind.dataset.kind); if (e.target.closest("[data-save]")) return give(shared); const o = e.target.closest("[data-take]"); if (o) { const t = all[+o.dataset.take]; close(); return D.book(design(t), { photo: visible(t) ? src : pictureOf(t), note }); }
-        const b = e.target.closest("[data-artist]"); if (!b) return; close(); const go = () => { const before = A.S.bk; A.startBooking(b.dataset.artist, null); if (A.S.bk && A.S.bk !== before) { A.S.bk.photos.push(src); A.S.bk.comment = note; } }; if (!A.needAuth("Sign up to book", go)) go();
+        const kind = e.target.closest("[data-kind]"); if (kind) return present(kind.dataset.kind); if (e.target.closest("[data-save]")) return give(shared); const b = e.target.closest("[data-take]"); if (b) { const t = all[+b.dataset.take]; close(); return D.book(design(t), { photo: o.pictureOf(t), note }); }
+        const w = e.target.closest("[data-artist]"); if (!w) return; close(); const go = () => { const before = A.S.bk; A.startBooking(w.dataset.artist, null); if (A.S.bk && A.S.bk !== before) { A.S.bk.photos.push(src); A.S.bk.comment = note; } }; if (!A.needAuth("Sign up to book", go)) go();
       });
     });
   }
+
+  // ---------------------------------------------------------------- on a photo
+  let photo = null; const pill = (on) => `<div class="av-mode" role="group" aria-label="Where to try it on">${[["avatar", "Avatar"], ["photo", "My photo"]].map(([id, n]) => `<button data-mode="${id}" aria-pressed="${id === on}" class="${id === on ? "on" : ""}">${n}</button>`).join("")}</div>`;
+  function toPhoto(id) {
+    if (photo) return; choose.none(); engine.stop();
+    photo = openPhoto({ el, A, icon, esc, D, wish: id, pill, paint, design, designs, offer, share: handOver, ui: { slider, flag, fill, UNDO, FLIP }, by: (d) => MF.PEOPLE[d.by].short, artist: (t) => `${MF.PEOPLE[design(t).by].short} · €${design(t).price}`, tape: (name) => (sizes || (sizes = new Sizes(engine))).read(name), age: () => look.age, setAge(a) { look.age = a; tattoos.setAge(a, true); if (begun) commit(); } });
+    const watch = setInterval(() => { if (!photo) clearInterval(watch); else if (!canvas.isConnected) { clearInterval(watch); photo.close(); engine.dispose(); } }, 500); return photo.ready;
+  }
+  function toAvatar() { if (!photo) return; photo.close(); photo = null; engine.start(); draw(); }
+  el.addEventListener("click", (e) => { const b = e.target.closest("button[data-mode]"); if (b) b.dataset.mode === "photo" ? toPhoto() : toAvatar(); });
 
   // ---------------------------------------------------------------- events: panel
   tabs.addEventListener("click", (e) => { const b = e.target.closest("[data-page]"); if (b) open(b.dataset.page); });
@@ -267,6 +292,6 @@ export async function mount(el, A, MF, wish) {
   });
 
   // ---------------------------------------------------------------- begin
-  engine.start(); await restore(saved ? saved.tattoos : []); if (!canvas.isConnected) return engine.dispose(); now = state(); keepPictures(files(now)); draw(); stage.classList.add("ready"); if (begun && wish) await want();
-  return { engine, tattoos, state, forget() { forgetLook(); keepPictures([]); } };
+  engine.start(); await restore(saved ? saved.tattoos : []); if (!canvas.isConnected) return engine.dispose(); now = state(); keepPictures([...files(now), ...photoFiles()]); el.querySelector(".topbar").insertAdjacentHTML("beforeend", pill("avatar")); draw(); stage.classList.add("ready"); if (onPhoto) await toPhoto(wish); else if (begun && wish) await want();
+  return { engine, tattoos, state, get photo() { return photo; }, forget() { forgetLook(); keepPictures(photoFiles()); } };
 }

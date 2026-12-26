@@ -44,10 +44,10 @@
 
   function open(id) {
     var d = get(id); if (!d) return; var m = P[d.by];
-    A.sheet('<div class="dz-paper big">' + canvas(d, 520) + "</div><h2 style=\"margin:14px 0 2px\">" + esc(d.name) + '</h2><p class="sub" style="margin:0 0 10px">by ' + esc(m.name) + " · " + esc(d.style) + '</p><div class="chips tight"><span class="chip sm price-chip">€' + d.price + '</span><span class="chip sm">about ' + d.cm + ' cm</span><span class="chip sm">' + A.dur(d.mins) + '</span></div><div class="stack"><button class="btn" data-dtry>Try it on me</button><button class="btn ghost" data-dbook>Book this design</button></div>', function (sh, close) {
+    A.sheet('<div class="dz-paper big">' + canvas(d, 520) + "</div><h2 style=\"margin:14px 0 2px\">" + esc(d.name) + '</h2><p class="sub" style="margin:0 0 10px">by ' + esc(m.name) + " · " + esc(d.style) + '</p><div class="chips tight"><span class="chip sm price-chip">€' + d.price + '</span><span class="chip sm">about ' + d.cm + ' cm</span><span class="chip sm">' + A.dur(d.mins) + '</span></div><div class="stack"><button class="btn" data-dtry>Try it on my avatar</button><button class="btn ghost" data-dtry="photo">Try it on my photo</button><button class="btn ghost" data-dbook>Book this design</button></div>', function (sh, close) {
       fill(sh);
       sh.addEventListener("click", function (e) {
-        if (e.target.closest("[data-dtry]")) { close(); setTimeout(function () { go("tryon", { design: d.id }); }, 230); }
+        var t = e.target.closest("[data-dtry]"); if (t) { close(); setTimeout(function () { go("tryon", { design: d.id, photo: t.dataset.dtry === "photo" }); }, 230); }
         if (e.target.closest("[data-dbook]")) { close(); setTimeout(function () { picture(d, 700).then(function (p) { book(d, { photo: onPaper(p) }); }, function () { book(d); }); }, 230); }
       });
     });

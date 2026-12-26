@@ -28,6 +28,7 @@ var FILES = [
 "js/avatar/hair.js",
 "js/avatar/materials.js",
 "js/avatar/model.js",
+"js/avatar/photo.js",
 "js/avatar/screen.js",
 "js/avatar/sizes.js",
 "js/avatar/store.js",
