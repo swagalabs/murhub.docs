@@ -1,7 +1,7 @@
 /* Morfana beta — Tattoo try-on. Colours come from the same variables as beta.css. */
 .screen[data-screen=tryon] { background: linear-gradient(var(--bg), var(--soft)); }
 .av-stage { position: relative; flex: 1; min-height: 0; }
-.av-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; opacity: 0; transition: opacity .5s; }
+.av-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; touch-action: none; cursor: grab; outline: none; opacity: 0; transition: opacity .5s; }
 .av-stage canvas:active { cursor: grabbing; }
 .av-stage canvas:focus-visible { box-shadow: inset 0 0 0 3px var(--p); border-radius: 0 0 26px 26px; }
 .av-stage.ready canvas { opacity: 1; }
@@ -96,6 +96,13 @@
 .av-people button:hover, .av-people button:active { border-color: var(--p); }
 .av-people img { display: block; width: 100%; height: 120px; object-fit: cover; object-position: 50% 0; background: var(--soft); }
 .av-people b { display: block; padding-top: 8px; font-family: Nunito, system-ui; font-weight: 800; font-size: 15px; }
+.av-kind { display: flex; padding: 4px; margin: 0 auto 12px; width: fit-content; border-radius: 99px; background: var(--soft); }
+.av-kind button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 99px; background: none; color: var(--muted); font-weight: 800; font-size: 14px; }
+.av-kind button.on { background: var(--text); color: var(--bg); }
+.av-frame { position: relative; }
+.av-frame canvas.av-shot, .av-frame video.av-shot { width: 50%; aspect-ratio: 9 / 16; background: var(--soft); }
+.av-bar { width: 50%; height: 5px; margin: 8px auto 0; border-radius: 9px; background: var(--line2); overflow: hidden; }
+.av-bar i { display: block; height: 100%; width: 0; background: var(--p); }
 .av-shot { display: block; width: 62%; margin: 0 auto; border-radius: 22px; }
 /* the sheet has 20px sides, let the row reach them */
 .av-more { margin: 0 -20px; padding: 3px 20px; scroll-snap-type: none; }

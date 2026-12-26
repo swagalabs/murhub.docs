@@ -5,6 +5,7 @@ import { fabricMaterial } from "./materials.js";
 
 const step = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
+const BARE = .03;                                            // `cover` of skin with no cloth near it: metres, small so the value never jumps between two points
 const TURN = 72, DY = .012;                                  // the grid a garment hangs on: directions around the body, metres between rings
 
 /* hem: height of the lower edge; sleeve: length from the shoulder; slope: how fast cloth may come back in below a wide place; ease: air around the body */
@@ -20,9 +21,9 @@ export const CUTS = {
 function edge(cut, x, y, z, arm, along) {
   const ax = Math.abs(x);
   if (cut.part === "bottom") return arm > .4 ? [.05, 1] : [Math.max(y - cut.waist - .008 * step(.02, -.06, z), cut.hem - y), 1];
-  let collar = Math.max(.0720 - Math.hypot(x, (z + .012) * .98), y - 1.434); if (y < 1.30) collar = Math.min(collar, -.03);
+  // the collar is a bowl-shaped line: lowest in the middle, deeper in front than behind
+  const back = step(.02, -.03, z), low = cut.sleeve ? mix(1.366, 1.420, back) : mix(1.318, 1.372, back), k = cut.sleeve ? mix(9.5, 3, back) : 15.5; let collar = (y - low - k * ax * ax) / Math.hypot(1, 2 * k * ax); if (y < low - .08) collar = Math.min(collar, -.02);
   if (!cut.sleeve) {
-    const back = step(.02, -.03, z), low = mix(1.318, 1.372, back), k = 15.5; collar = (y - low - k * ax * ax) / Math.hypot(1, 2 * k * ax); if (y < 1.24) collar = Math.min(collar, -.02);
     if (arm > .5 && y < 1.26) return [.05, collar]; const hole = ax - mix(.165, .121, step(1.21, 1.35, y)) - .10 * step(1.15, 1.06, y); return [Math.max(collar, hole, cut.hem - y), collar];
   }
   return arm > .5 ? [Math.max(collar, along - cut.sleeve), collar] : [Math.max(collar, cut.hem - y), collar];
@@ -37,7 +38,7 @@ export class Clothes {
       let a = 0; for (let c = 0; c < 4; c++) if (isArm[bi[4 * v + c]]) a += bw[4 * v + c] / 255; this.arm[v] = a; if (a < .05) continue;
       const x = Math.abs(P[3 * v]), y = P[3 * v + 1], z = P[3 * v + 2], on = (from, to, l) => ((x - from[0]) * (to[0] - from[0]) + (y - from[1]) * (to[1] - from[1]) + (z - from[2]) * (to[2] - from[2])) / l, u = on(J.armL, J.foreL, len); this.along[v] = u < len ? u : len + Math.max(0, on(J.foreL, J.handL, low));
     }
-    this.cover = new Float32Array(n).fill(1); B.geometry.setAttribute("cover", new T.BufferAttribute(this.cover, 1)); engine.layers.push(this);
+    this.cover = new Float32Array(n).fill(BARE); B.geometry.setAttribute("cover", new T.BufferAttribute(this.cover, 1)); engine.layers.push(this);
   }
 
   /** What is worn: {top, bottom} as names of CUTS, with their colours. */
@@ -50,7 +51,7 @@ export class Clothes {
   }
   /** The skin under the cloth is left out, so it never shows through. */
   shade() {
-    this.cover.fill(1); for (const g of Object.values(this.worn)) g.of.forEach((v, i) => { this.cover[v] = Math.min(this.cover[v], g.cut[2 * i]); }); this.body.geometry.attributes.cover.needsUpdate = true;
+    this.cover.fill(BARE); for (const g of Object.values(this.worn)) g.of.forEach((v, i) => { this.cover[v] = Math.min(this.cover[v], g.cut[2 * i]); }); this.body.geometry.attributes.cover.needsUpdate = true;
   }
 
   sew(id) {
@@ -63,7 +64,7 @@ export class Clothes {
     const first = new Uint32Array(m + 1), near = []; link.forEach((s, i) => { near.push(...s); first[i + 1] = near.length; });
     for (let pass = 0; pass < 4; pass++) { const o = c.slice(); for (let i = 0; i < m; i++) { const a = first[i], n = first[i + 1] - a; if (!n || o[2 * i] > .016) continue; for (const k of [0, 1]) { let s = 0; for (let q = a; q < a + n; q++) s += o[2 * near[q] + k]; c[2 * i + k] = o[2 * i + k] * .4 + s / n * .6; } } }      // even hems
     const g = new T.BufferGeometry(), set = (k, a, s, z) => g.setAttribute(k, new T.BufferAttribute(a, s, z)); set("position", pos, 3); set("normal", nor, 3); set("rest", rest, 3); set("cut", c, 2); set("skinIndex", si, 4); set("skinWeight", sw, 4, true); g.setIndex(new T.BufferAttribute(new Uint32Array(tri), 1));
-    const mesh = B.mesh(g, fabricMaterial()); mesh.castShadow = mesh.receiveShadow = true; this.engine.figure.add(mesh); return { id, spec: cut, of, tri, cut: c, pos, nor, rest, first, near: Uint32Array.from(near), mesh };
+    const mesh = B.mesh(g, fabricMaterial()); mesh.castShadow = mesh.receiveShadow = true; mesh.renderOrder = 1; this.engine.figure.add(mesh); return { id, spec: cut, of, tri, cut: c, pos, nor, rest, first, near: Uint32Array.from(near), mesh };
   }
 
   /** Radius of the hanging cloth around an axis, ring by ring from the top down. `at` gives the axis at a height. */

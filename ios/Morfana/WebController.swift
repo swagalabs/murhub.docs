@@ -21,6 +21,8 @@ final class WebController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = UIColor(named: "Launch")
         let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
         config.setURLSchemeHandler(BundleFiles(), forURLScheme: BundleFiles.scheme)
         config.userContentController.addUserScript(WKUserScript(source: Self.setup, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         config.userContentController.add(self, name: "status")
@@ -46,9 +48,20 @@ final class WebController: UIViewController {
         }
     }
 
+    /// A picture or a clip made by the page, as a data URL.
     private func share(_ dataURL: String) {
-        guard let comma = dataURL.firstIndex(of: ","), let data = Data(base64Encoded: String(dataURL[dataURL.index(after: comma)...])), let image = UIImage(data: data) else { return }
-        let sheet = UIActivityViewController(activityItems: [image], applicationActivities: nil)
+        guard let comma = dataURL.firstIndex(of: ","), let data = Data(base64Encoded: String(dataURL[dataURL.index(after: comma)...])) else { return }
+        let item: Any
+        if dataURL.hasPrefix("data:video/") {
+            // the share sheet offers "Save Video" only for a file
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("morfana-avatar.mp4")
+            do { try data.write(to: file, options: .atomic) } catch { return }
+            item = file
+        } else {
+            guard let image = UIImage(data: data) else { return }
+            item = image
+        }
+        let sheet = UIActivityViewController(activityItems: [item], applicationActivities: nil)
         sheet.popoverPresentationController?.sourceView = view
         present(sheet, animated: true)
     }

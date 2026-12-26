@@ -112,10 +112,13 @@ diffuseColor.rgb=c;`,
   });
 }
 
+/** A smooth cut edge. The part of a pixel that cloth does not fill shows what is behind it; without the blending the canvas itself would get see-through there and a light line would run along every hem. */
+const SOFT_EDGE = { alphaToCoverage: true, blending: T.CustomBlending, blendSrc: 204, blendDst: 205, blendSrcAlpha: 201, blendDstAlpha: 205 };      // three's SrcAlpha, OneMinusSrcAlpha, One, OneMinusSrcAlpha
+
 /** Underwear: the same body, lifted off the skin and cut out along smooth seams. */
 export function clothMaterial() {
   const u = { uCloth: { value: lin("#2b2b30") }, uTop: { value: 1 }, uBottom: { value: 1 }, uBoxer: { value: 0 } };
-  const m = new T.MeshPhysicalMaterial({ alphaToCoverage: true, roughness: .82, sheen: .5, sheenRoughness: .5, sheenColor: lin("#ffffff") });
+  const m = new T.MeshPhysicalMaterial({ ...SOFT_EDGE, roughness: .82, sheen: .5, sheenRoughness: .5, sheenColor: lin("#ffffff") });
   return patch(m, u, {
     vertexPars: "", vertex: "transformed += objectNormal * .0016;",
     pars: `uniform vec3 uCloth; uniform float uTop, uBottom, uBoxer; float gHem;
@@ -137,7 +140,7 @@ diffuseColor.rgb=uCloth*mix(1.,.86+.22*knit,fade*.7)*mix(1.,.80,gHem)*mix(1.,.72
 /** Everyday clothes. `cut` is the distance to the nearest edge (below zero inside) and to the collar. */
 export function fabricMaterial() {
   const u = { uCloth: { value: lin("#ece7e2") }, uDenim: { value: 0 } };
-  const m = new T.MeshPhysicalMaterial({ alphaToCoverage: true, side: T.DoubleSide, shadowSide: T.DoubleSide, roughness: .90, sheen: .35, sheenRoughness: .6, sheenColor: lin("#ffffff"), specularIntensity: .35 });
+  const m = new T.MeshPhysicalMaterial({ ...SOFT_EDGE, side: T.DoubleSide, shadowSide: T.DoubleSide, roughness: .90, sheen: .35, sheenRoughness: .6, sheenColor: lin("#ffffff"), specularIntensity: .35 });
   m.userData.uniforms = u; m.customProgramCacheKey = () => "fabric";
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);

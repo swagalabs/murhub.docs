@@ -73,8 +73,8 @@
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Morfana;
 				INFOPLIST_KEY_LSRequiresIPhoneOS = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo of a sketch to try it on your avatar.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save the picture of your avatar.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo of a sketch, or of your arm or leg, to try a tattoo on. Photos stay on this phone.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save the picture or video of your avatar.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				MARKETING_VERSION = 0.6;
 				PRODUCT_BUNDLE_IDENTIFIER = app.morfana.beta;
@@ -95,8 +95,8 @@
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Morfana;
 				INFOPLIST_KEY_LSRequiresIPhoneOS = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo of a sketch to try it on your avatar.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save the picture of your avatar.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo of a sketch, or of your arm or leg, to try a tattoo on. Photos stay on this phone.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save the picture or video of your avatar.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				MARKETING_VERSION = 0.6;
 				PRODUCT_BUNDLE_IDENTIFIER = app.morfana.beta;

@@ -22,6 +22,7 @@ var FILES = [
 "js/vendor/three.min.js",
 "js/avatar/catalog.js",
 "js/avatar/engine.js",
+"js/avatar/film.js",
 "js/avatar/clothes.js",
 "js/avatar/flash.js",
 "js/avatar/hair.js",
