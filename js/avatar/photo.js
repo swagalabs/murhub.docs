@@ -194,7 +194,7 @@ export function openPhoto(k) {
   function start(c) { if (board) board.dispose(); const fresh = canvas.cloneNode(); $("canvas").replaceWith(fresh); board = new Board(fresh); listen(fresh); board.photo(c); board.age = board.aged = AGES.findIndex((a) => a.id === k.age()); past = []; stage.classList.add("ready"); window.MFPHOTO = board; }
   async function pick(f) {
     if (busy) return; busy = true; try {
-      const c = await readPicture(f, FILE), old = S.file, was = board ? board.items.map((t) => ({ source: t.source, name: t.name, black: t.black, cm: t.cm })) : []; if (!open) return; S.file = await putPicture(c, "f", "image/jpeg"); if (!open) return; start(c); if (old) dropPictures([old]); measure(); now = ""; for (const t of was) await put(t); commit(); draw(); busy = false; await wish();
+      const c = await readPicture(f, FILE), g = c.getContext("2d"), old = S.file, was = board ? board.items.map((t) => ({ source: t.source, name: t.name, black: t.black, cm: t.cm })) : []; if (!open) return; g.globalCompositeOperation = "destination-over"; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); S.file = await putPicture(c, "f", "image/jpeg"); if (!open) return; start(c); if (old) dropPictures([old]); measure(); now = ""; for (const t of was) await put(t); commit(); draw(); busy = false; await wish();
     } catch (e) { A.toast(e.message || "This picture can't be opened.", "x"); } finally { busy = false; }
   }
   /** Centimetres on the photo, from the width of the limb: the avatar knows how wide the person's arm is. */
@@ -209,7 +209,9 @@ export function openPhoto(k) {
   async function put(o) {
     const ink = await inkFor(o); if (!ink || !open) { if (!ink) A.toast("This picture looks empty. Try another one.", "x"); return null; } const s = board.skin; let [x, y] = s.middle(); const f0 = s.limb(x, y, s.area(x, y)); if (f0) { x = clamp(f0.x, 0, board.pic.width); y = clamp(f0.y, 0, board.pic.height); }
     const most = .8 * Math.min(board.pic.width, board.pic.height) / board.ppc, t = board.add(ink, { source: o.source, name: o.name, black: !!o.black, cm: clamp(Math.min(o.cm, most), ...CM), x, y, bend: part().round, round: part().round });
-    if (f0) for (const step of [0, 1, -1, 2, -2]) { const l = step * t.cm * board.ppc * 1.05, X = x - Math.sin(f0.a) * l, Y = y + Math.cos(f0.a) * l; if (X > 0 && Y > 0 && X < board.pic.width && Y < board.pic.height && board.items.every((q) => q === t || Math.hypot(q.x - X, q.y - Y) > (q.cm + t.cm) * board.ppc * .45)) { t.x = X; t.y = Y; break; } }      // the next free spot along the arm
+    if (f0 && board.items.length > 1) {      // the next free spot along the arm, or the emptiest one
+      const l = t.cm * board.ppc, home = s.area(x, y); let most = -1; for (const step of [0, 1.05, -1.05, 2.1, -2.1, .5, -.5, 1.6, -1.6]) { const X = x - Math.sin(f0.a) * step * l, Y = y + Math.cos(f0.a) * step * l; if (X < 0 || Y < 0 || X > board.pic.width || Y > board.pic.height || s.area(X, Y, false) !== home) continue; const room = Math.min(1, ...board.items.filter((q) => q !== t).map((q) => Math.hypot(q.x - X, q.y - Y) / ((q.cm + t.cm) * board.ppc * .45))); if (room > most + .01) { most = room; t.x = X; t.y = Y; } if (room === 1) break; }
+    }
     fitTo(t, true, true); if (t.round > .6) t.angle = turnOf(t.fit.a); return t;
   }
   async function add(source, name, cm) { if (busy || !board) return; if (board.items.length >= MAX) return A.toast("That's " + MAX + " tattoos. Remove one to add another.", "x"); busy = true; try { const t = await put({ source, name, cm }); if (t) { choose(t); commit(); } } finally { busy = false; } }
